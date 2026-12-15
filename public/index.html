@@ -1,0 +1,50 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laundry</title>
+<style>
+:root{--c:#2563eb}*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f4f6fa;color:#1a1a1a;padding-bottom:80px}
+header{background:var(--c);color:#fff;padding:16px;display:flex;gap:12px;align-items:center}header img{width:46px;height:46px;border-radius:10px;object-fit:cover;background:#fff}header h1{font-size:18px;margin:0}header small{opacity:.85}
+main{max-width:520px;margin:auto;padding:12px}.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee}
+input,textarea{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin:4px 0 8px;font:inherit}
+button{background:var(--c);color:#fff;border:0;border-radius:10px;padding:12px;font:inherit;font-weight:600;width:100%}.sm{background:#eee;color:#333;margin-top:8px}
+.q{display:flex;align-items:center;gap:8px}.q button{width:32px;height:32px;padding:0;border-radius:50%}
+.step{padding:6px 0 6px 22px;position:relative;color:#999}.step:before{content:"";position:absolute;left:0;top:11px;width:12px;height:12px;border-radius:50%;background:#ddd}.step.done{color:#111}.step.done:before{background:var(--c)}
+#fab{position:fixed;right:14px;bottom:14px;width:auto;border-radius:30px;padding:14px 18px;box-shadow:0 2px 8px #0003}
+#chat{position:fixed;right:10px;left:10px;bottom:70px;max-width:420px;margin-left:auto;background:#fff;border-radius:16px;box-shadow:0 4px 20px #0004;display:none;flex-direction:column;height:60vh}
+#msgs{flex:1;overflow:auto;padding:12px}.m{margin:6px 0;padding:8px 12px;border-radius:12px;max-width:85%;white-space:pre-wrap}.u{background:var(--c);color:#fff;margin-left:auto}.a{background:#eef1f6}
+#chat .in{display:flex;gap:6px;padding:8px}#chat .in input{margin:0}#chat .in button{width:70px}
+</style></head><body>
+<header><img id="lg" alt=""><div><h1 id="nm">Laundry</h1><small id="tg"></small></div></header>
+<main>
+<div class="card" id="trk" hidden></div>
+<div class="card"><b>Pilih layanan</b><div id="menu">Memuat...</div></div>
+<div class="card"><b>Data penjemputan</b><input id="n" placeholder="Nama"><input id="p" type="tel" placeholder="No. WhatsApp"><textarea id="a" rows="2" placeholder="Alamat lengkap"></textarea><textarea id="o" rows="2" placeholder="Catatan (opsional)"></textarea>
+<b id="tot">Total: Rp0</b><br><br><button id="go">Pesan Jemput Laundry</button></div>
+<div class="card"><b>Lacak pesanan</b><input id="kd" placeholder="Kode pesanan"><button class="sm" onclick="track($('#kd').value.trim().toUpperCase())">Lacak</button><div id="mine"></div></div>
+</main>
+<button id="fab" onclick="tg()">💬 Tanya AI</button>
+<div id="chat"><div id="msgs"><div class="m a">Halo! Tanya soal harga, jam buka, atau status cucian Anda 😊</div></div><div class="in"><input id="cm" placeholder="Ketik pertanyaan..."><button id="cs">Kirim</button></div></div>
+<script>
+const $=s=>document.querySelector(s),rp=n=>'Rp'+Number(n).toLocaleString('id-ID'),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const STATUS=['Baru','Dijemput','Dicuci','Disetrika','Diantar','Selesai'];let cart={},menu=[],cur='',timer,shop={};
+const api=(u,b)=>fetch(u,b&&{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
+api('/api/shop').then(d=>{const s=d.shop;if(s.name){document.title=s.name;$('#nm').textContent=s.name}$('#tg').textContent=s.tagline||'';s.logo?$('#lg').src=s.logo:$('#lg').hidden=true;
+ if(s.color)document.documentElement.style.setProperty('--c',s.color);shop=s;menu=d.services;draw()});
+function draw(){$('#menu').innerHTML=menu.map(m=>`<div class="row"><div>${esc(m.name)}<br><small>${rp(m.price)}/${esc(m.unit)}</small></div><div class="q"><button onclick="ch(${m.id},-1)">-</button><span>${cart[m.id]||0}</span><button onclick="ch(${m.id},1)">+</button></div></div>`).join('')||'Belum ada menu.';
+ const sb=menu.reduce((t,m)=>t+(cart[m.id]||0)*m.price,0),fee=!sb?0:(+shop.free_min>0&&sb>=+shop.free_min)?0:(+shop.ongkir||0);
+ $('#tot').innerHTML='Subtotal '+rp(sb)+'<br>Ongkir jemput-antar '+(fee?rp(fee):'Gratis')+(+shop.free_min>0&&fee?' <small>(gratis min. '+rp(shop.free_min)+')</small>':'')+'<br>Total (estimasi): '+rp(sb+fee)}
+const ch=(id,d)=>{cart[id]=Math.max(0,(cart[id]||0)+d);draw()};
+$('#go').onclick=async()=>{const items=Object.entries(cart).filter(e=>e[1]).map(e=>({id:+e[0],qty:e[1]}));
+ if(!items.length||!$('#n').value||!$('#p').value||!$('#a').value)return alert('Lengkapi layanan, nama, WhatsApp, dan alamat.');
+ const r=await api('/api/order',{name:$('#n').value,phone:$('#p').value,address:$('#a').value,note:$('#o').value,items});if(r.error)return alert(r.error);
+ const l=JSON.parse(localStorage.codes||'[]');l.unshift(r.code);localStorage.codes=JSON.stringify(l.slice(0,10));cart={};draw();myList();track(r.code);alert('Pesanan terkirim! Kode Anda: '+r.code)};
+const myList=()=>$('#mine').innerHTML=JSON.parse(localStorage.codes||'[]').map(c=>`<button class="sm" onclick="track('${c}')">${c}</button>`).join('');
+async function track(code){if(!code)return;cur=code;clearInterval(timer);const go=async()=>{const d=await api('/api/order/'+code),t=$('#trk');t.hidden=false;if(d.error){t.textContent=d.error;return}
+ const i=STATUS.indexOf(d.status),h={};d.history.forEach(x=>h[x.s]=x.t);
+ t.innerHTML=`<b>Pesanan ${code}</b> — ${rp(d.total)}<br><small>${d.items.map(x=>x.qty+' '+x.unit+' '+esc(x.name)).join(', ')}</small><br><br>`+STATUS.map((x,k)=>`<div class="step ${k<=i?'done':''}">${x}${h[x]?' <small>('+new Date(h[x]).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'})+')</small>':''}</div>`).join('')};
+ await go();timer=setInterval(go,10000);$('#trk').scrollIntoView({behavior:'smooth'})}
+const tg=()=>{const c=$('#chat');c.style.display=c.style.display==='flex'?'none':'flex'};
+async function send(){const t=$('#cm').value.trim();if(!t)return;$('#cm').value='';add(t,'u');const w=add('...','a');w.textContent=(await api('/api/chat',{message:t,code:cur})).reply}
+function add(t,c){const d=document.createElement('div');d.className='m '+c;d.textContent=t;$('#msgs').append(d);d.scrollIntoView();return d}
+$('#cs').onclick=send;$('#cm').onkeydown=e=>e.key==='Enter'&&send();
+myList();const q=new URLSearchParams(location.search).get('kode');if(q)track(q.toUpperCase());
+</script></body></html>
