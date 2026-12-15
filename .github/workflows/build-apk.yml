@@ -1,1 +1,27 @@
-
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['apk/**', '.github/workflows/build-apk.yml']
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Build APK
+        env: { APP_URL: "${{ vars.APP_URL }}" }
+        run: bash apk/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: laundry-apk, path: out/*.apk }
+      - name: Publikasi ke Releases
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release delete apk-latest --cleanup-tag -y || true
+          gh release create apk-latest out/*.apk --title "APK terbaru" --notes "Unduh laundry-customer.apk atau laundry-owner.apk"
