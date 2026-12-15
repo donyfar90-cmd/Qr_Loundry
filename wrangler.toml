@@ -1,7 +1,10 @@
-
 name = "qr-loundry"
 main = "src/worker.js"
 compatibility_date = "2025-06-01"
+workers_dev = true
+
+[observability]
+enabled = true
 
 [assets]
 directory = "./public"
@@ -12,6 +15,7 @@ run_worker_first = ["/api/*"]
 binding = "DB"
 database_name = "qr-loundry"
 database_id = "40cfd5e3-3ed4-4585-a3ca-b14263e35fc7"
+migrations_dir = "migrations"
 
 [vars]
 GEMINI_MODEL = "gemini-2.5-flash"

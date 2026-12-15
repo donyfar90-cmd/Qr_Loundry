@@ -1,23 +1,46 @@
 # Laundry QR — GitHub + Cloudflare + Gemini
 
-Satu Cloudflare Worker melayani: web pelanggan (`public/index.html`), aplikasi owner PWA (`public/admin.html`), API (`src/worker.js`), database D1, Web Push, dan AI Gemini.
+Satu Cloudflare Worker melayani web pelanggan (`public/index.html`), aplikasi owner PWA (`public/admin.html`), API (`src/worker.js`), database D1, Web Push, dan AI Gemini.
+Kode di GitHub → GitHub Actions → otomatis migrasi D1 + deploy ke Cloudflare.
 
-## Setup
-1. Push folder ini ke repo GitHub.
-2. Di komputer: `npm install` lalu `npx wrangler login`
-3. Buat database: `npx wrangler d1 create laundry` → salin `database_id` ke `wrangler.toml`.
-4. Buat tabel: `npx wrangler d1 execute laundry --remote --file=schema.sql`
-5. Buat kunci push: `npx web-push generate-vapid-keys`
-   - Public key → isi `VAPID_PUBLIC` di `wrangler.toml`
-   - Private key → `npx wrangler secret put VAPID_PRIVATE`
-6. Kunci Gemini (gratis di https://aistudio.google.com/apikey): `npx wrangler secret put GEMINI_API_KEY`
-7. Password owner: `npx wrangler secret put ADMIN_PASSWORD`
-8. Deploy: `npx wrangler deploy` → dapat alamat `https://laundry-qr.<akun>.workers.dev`
-9. Auto-deploy dari GitHub: Cloudflare Dashboard → Workers & Pages → worker Anda → Settings → Builds → Connect repository GitHub. (Secret tetap dari langkah 5–7.)
-10. Buka `/admin.html` → login → Pengaturan (nama, logo, warna, info AI) → QR muncul, cetak. Tekan **Aktifkan notifikasi HP**.
+## Cara tercepat (1 perintah)
+```bash
+npm install
+npx wrangler login
+npm run setup     # tanya password owner + Gemini API key, buat kunci push, migrasi D1, deploy, simpan secret
+```
+Kunci Gemini disimpan sebagai **secret Cloudflare** (dan `.dev.vars` lokal yang di-gitignore), tidak pernah masuk repo. Setelah itu push ke GitHub dan isi Secrets seperti di bawah agar auto-deploy aktif.
 
-Custom domain: Worker → Settings → Domains & Routes.
-iPhone: buka admin.html di Safari → Bagikan → Tambah ke Layar Utama, baru aktifkan notifikasi.
+## Deploy manual (langkah demi langkah)
+
+### 1. Cloudflare
+1. `npm install` lalu `npx wrangler login`
+2. Database D1 `qr-loundry` sudah tertaut di `wrangler.toml`. Jika membuat baru: `npx wrangler d1 create qr-loundry` → salin `database_id`.
+3. Kunci push: `npx web-push generate-vapid-keys` → public key ke `VAPID_PUBLIC` di `wrangler.toml`, private key jadi secret `VAPID_PRIVATE`. Ubah juga `VAPID_EMAIL`.
+4. Buat **API Token**: Cloudflare Dashboard → My Profile → API Tokens → template *Edit Cloudflare Workers* (tambahkan izin *D1 → Edit*). Catat juga **Account ID** (Workers & Pages → kanan).
+
+### 2. GitHub
+1. Push folder ini ke repo (branch `main`).
+2. Repo → Settings → Secrets and variables → Actions → **Secrets**:
+   `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ADMIN_PASSWORD`, `VAPID_PRIVATE`, `GEMINI_API_KEY` (opsional, gratis di https://aistudio.google.com/apikey).
+3. Tab **Variables** → `APP_URL` = `https://qr-loundry.<akun>.workers.dev` (tanpa `/` di akhir; dipakai untuk smoke test dan build APK).
+4. Setiap push ke `main` menjalankan `.github/workflows/deploy.yml`: cek sintaks → dry-run → migrasi D1 → deploy → sinkron secret → tes `/api/health`. Pull request hanya menjalankan pengecekan. Tanpa secret Cloudflare, tahap deploy dilewati (tidak error).
+
+### 3. Pakai
+Buka `/admin.html` → login `owner` + `ADMIN_PASSWORD` → Pengaturan (nama, logo, warna, info AI) → QR muncul, cetak. Tekan **Aktifkan notifikasi HP**.
+Custom domain: Worker → Settings → Domains & Routes. iPhone: Safari → Bagikan → Tambah ke Layar Utama dulu, baru aktifkan notifikasi.
+
+### Alternatif: Cloudflare Workers Builds (tanpa GitHub Actions)
+Worker `qr-loundry` → Settings → Builds → Connect GitHub, branch `main`, build command `npm install`, deploy command `npx wrangler deploy`. Migrasi D1 harus dijalankan manual (`npm run migrate`). Memakai keduanya sekaligus aman, hanya redundan.
+
+## Migrasi database
+`migrations/` berisi SQL idempoten (`IF NOT EXISTS`) sehingga aman untuk database lama yang sudah berisi pesanan: `0001_init` (tabel dasar), `0002_multi_device` (akun & sesi), `0003_rate_limit` (pembatas laju). Jalankan manual dengan `npm run migrate`. Database lama tanpa kolom `fee`: `npx wrangler d1 execute qr-loundry --remote --command "ALTER TABLE orders ADD COLUMN fee INTEGER DEFAULT 0"`.
+
+## Pengembangan lokal
+Salin `.dev.vars.example` menjadi `.dev.vars`, isi nilainya, lalu `npx wrangler d1 migrations apply DB --local` dan `npm run dev`.
+
+## Keamanan
+Login dibatasi 10 percobaan/10 menit per IP, pesan 10/10 menit, chat AI 20/menit. Jangan menaruh password atau private key di GitHub; gunakan Secrets.
 
 ## Fitur tambahan
 - **Ongkir:** atur di Pengaturan (tarif tetap + opsional gratis ongkir minimal belanja). Dihitung di server.
@@ -52,31 +75,3 @@ APK dibuat otomatis oleh GitHub Actions (`.github/workflows/build-apk.yml`), tid
 
 Catatan: perubahan ini menambahkan autentikasi sesi dan akun staf. Setelah deploy pertama, jangan menghapus tabel `orders`, `services`, atau `settings`; data lama tetap dipertahankan.
 
-## Deploy otomatis GitHub → Cloudflare Workers (konfigurasi QR_Loundry)
-
-Nama Worker di Cloudflare harus **qr-loundry** dan harus sama dengan `name = "qr-loundry"` di `wrangler.toml`.
-
-### Pengaturan Cloudflare Workers Builds
-1. Cloudflare Dashboard → Workers & Pages → buka Worker `qr-loundry` → Settings → Builds.
-2. Connect repository GitHub dan pilih branch produksi `main`.
-3. Root directory: `/` (kosongkan jika UI memakai default root).
-4. Build command: `npm install`.
-5. Deploy command: `npx wrangler deploy`.
-6. Simpan pengaturan. Push commit baru ke branch `main` untuk memicu build.
-
-### Resource yang sudah ditautkan
-- D1 binding: `DB`
-- D1 database name: `qr-loundry`
-- D1 database ID: `40cfd5e3-3ed4-4585-a3ca-b14263e35fc7`
-- KV `QR_Loundry` belum dipakai oleh kode saat ini; jangan tambahkan binding KV karena Worker tidak memanggil KV.
-
-### Secrets Worker
-Di Worker `qr-loundry` → Settings → Variables and Secrets, tambahkan sebagai **Secret**:
-- `ADMIN_PASSWORD` — wajib sebelum login Owner pertama kali.
-- `VAPID_PRIVATE` — wajib untuk Web Push.
-- `GEMINI_API_KEY` — opsional, untuk asisten AI.
-
-Di `wrangler.toml`, isi `VAPID_PUBLIC` dengan public key VAPID yang sepasang dengan `VAPID_PRIVATE`, dan ubah `VAPID_EMAIL` menjadi email kontak yang benar. Jangan menaruh private key atau password di GitHub.
-
-### Database yang sudah ada
-Jangan jalankan `schema.sql` pada database produksi yang sudah berisi data. Untuk menambahkan tabel akun multi-perangkat, jalankan hanya `migrations/0002_multi_device.sql` jika tabel `users` dan `sessions` belum ada. File tersebut memakai `IF NOT EXISTS` dan aman dijalankan ulang. Jangan menghapus database lama.

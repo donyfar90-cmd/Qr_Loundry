@@ -44,6 +44,16 @@ async function verifyPassword(password, stored) {
   return actual === stored;
 }
 function token() { const b = new Uint8Array(32); crypto.getRandomValues(b); return [...b].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+// Pembatas laju berbasis D1 (gagal-terbuka bila tabel belum ada)
+async function limited(env, req, name, max, windowMs) {
+  try {
+    const now = Date.now(), k = name + ':' + (req.headers.get('cf-connecting-ip') || 'x');
+    const r = await env.DB.prepare('insert into rate_limits(k,n,exp) values(?,1,?) on conflict(k) do update set n=case when exp<? then 1 else n+1 end, exp=case when exp<? then ? else exp end returning n')
+      .bind(k, now + windowMs, now, now, now + windowMs).first();
+    return r.n > max;
+  } catch (e) { return false; }
+}
+const TOO_MANY = () => J({ error: 'Terlalu banyak permintaan. Coba lagi beberapa menit lagi.' }, 429);
 async function ensureOwner(env) {
   if (!env.ADMIN_PASSWORD) return;
   const row = await env.DB.prepare('select id from users where username=?').bind('owner').first();
@@ -60,9 +70,12 @@ export default {
   async fetch(req, env, ctx) {
     const p = new URL(req.url).pathname, m = req.method;
     try {
+      if (p === '/api/health') return J({ ok: true, time: Date.now() });
       if (p === '/api/shop') return J({ ...(await shopData(env)), vapid: env.VAPID_PUBLIC });
 
       if (p === '/api/auth/login' && m === 'POST') {
+        if (await limited(env, req, 'login', 10, 600000)) return TOO_MANY();
+        await env.DB.prepare('delete from sessions where expires<?').bind(Date.now()).run().catch(() => {});
         await ensureOwner(env);
         const b = await req.json(), username = String(b.username||'').trim().toLowerCase(), password = String(b.password||'');
         if (!username || !password || password.length > 200) return J({error:'Username dan password wajib diisi'},400);
@@ -77,10 +90,11 @@ export default {
 
 
       if (p === '/api/order' && m === 'POST') {
+        if (await limited(env, req, 'order', 10, 600000)) return TOO_MANY();
         const b = await req.json();
         if (!b.name || !b.phone || !b.address || !b.items?.length) return J({ error: 'Data belum lengkap' }, 400);
         const sv = (await env.DB.prepare('select * from services where active=1').all()).results, items = [];
-        for (const i of b.items) { const s = sv.find(x => x.id === i.id); if (s && i.qty > 0) items.push({ name: s.name, price: s.price, unit: s.unit, qty: +i.qty }); }
+        for (const i of b.items) { const s = sv.find(x => x.id === i.id); if (s && i.qty > 0) items.push({ name: s.name, price: s.price, unit: s.unit, qty: Math.min(+i.qty, 1000) }); }
         if (!items.length) return J({ error: 'Layanan tidak valid' }, 400);
         const sub = items.reduce((t, i) => t + i.price * i.qty, 0), st = (await shopData(env)).shop,
           fee = (+st.free_min > 0 && sub >= +st.free_min) ? 0 : (+st.ongkir || 0), total = sub + fee, code = Math.random().toString(36).slice(2, 8).toUpperCase();
@@ -98,6 +112,7 @@ export default {
       }
 
       if (p === '/api/chat' && m === 'POST') {
+        if (await limited(env, req, 'chat', 20, 60000)) return J({ reply: 'Terlalu banyak pertanyaan, coba sebentar lagi ya 🙏' });
         const { message, code } = await req.json();
         if (!message || message.length > 500) return J({ reply: 'Pesan kosong atau terlalu panjang.' });
         const { shop, services } = await shopData(env);
@@ -137,7 +152,7 @@ Urutan proses: ${STATUS.join(' → ')}.${ctxo}`;
           for (const k of ['name', 'tagline', 'color', 'logo', 'phone', 'info', 'ongkir', 'free_min']) if (k in b) await D.prepare('insert or replace into settings values(?,?)').bind(k, String(b[k]).slice(0, 200000)).run();
           return J({ ok: 1 });
         }
-        if (p === '/api/admin/service' && m === 'POST') { if(user.role!=='owner') return J({error:'forbidden'},403); const b = await req.json(); await D.prepare('insert into services(name,price,unit) values(?,?,?)').bind(b.name, +b.price, b.unit || 'kg').run(); return J({ ok: 1 }); }
+        if (p === '/api/admin/service' && m === 'POST') { if(user.role!=='owner') return J({error:'forbidden'},403); const b = await req.json(); if (!String(b.name || '').trim() || !(+b.price >= 0)) return J({ error: 'Nama dan harga layanan tidak valid' }, 400); await D.prepare('insert into services(name,price,unit) values(?,?,?)').bind(b.name, +b.price, b.unit || 'kg').run(); return J({ ok: 1 }); }
         r = p.match(/^\/api\/admin\/service\/(\d+)$/);
         if (r) { if(user.role!=='owner') return J({error:'forbidden'},403); if (m === 'DELETE') await D.prepare('delete from services where id=?').bind(r[1]).run(); else await D.prepare('update services set active=1-active where id=?').bind(r[1]).run(); return J({ ok: 1 }); }
         r = p.match(/^\/api\/admin\/order\/(\w+)\/(status|ai|delete)$/);
@@ -155,6 +170,10 @@ Urutan proses: ${STATUS.join(' → ')}.${ctxo}`;
         }
       }
       return J({ error: 'not found' }, 404);
-    } catch (e) { return J({ error: String(e.message || e) }, 500); }
+    } catch (e) {
+      if (e instanceof SyntaxError) return J({ error: 'Permintaan tidak valid' }, 400);
+      console.error(e);
+      return J({ error: 'Terjadi kesalahan server' }, 500);
+    }
   }
 };
