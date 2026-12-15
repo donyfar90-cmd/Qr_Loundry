@@ -1,0 +1,18 @@
+name = "laundry-qr"
+main = "src/worker.js"
+compatibility_date = "2025-06-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "laundry"
+database_id = "ISI_DATABASE_ID"   # dari: npx wrangler d1 create laundry
+
+[vars]
+GEMINI_MODEL = "gemini-2.5-flash"
+VAPID_PUBLIC = "ISI_VAPID_PUBLIC_KEY"
+VAPID_EMAIL = "mailto:email@anda.com"
