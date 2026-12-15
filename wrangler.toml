@@ -1,3 +1,4 @@
+
 name = "laundry-qr"
 main = "src/worker.js"
 compatibility_date = "2025-06-01"
@@ -9,8 +10,8 @@ run_worker_first = ["/api/*"]
 
 [[d1_databases]]
 binding = "DB"
-database_name = "laundry"
-database_id = "ISI_DATABASE_ID"   # dari: npx wrangler d1 create laundry
+database_name = "qr-loundry"
+database_id = "40cfd5e3-3ed4-4585-a3ca-b14263e35fc7"
 
 [vars]
 GEMINI_MODEL = "gemini-2.5-flash"
