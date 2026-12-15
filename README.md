@@ -51,3 +51,32 @@ APK dibuat otomatis oleh GitHub Actions (`.github/workflows/build-apk.yml`), tid
 5. Buka URL yang sama di HP owner, admin, dan kasir. Login memakai akun masing-masing.
 
 Catatan: perubahan ini menambahkan autentikasi sesi dan akun staf. Setelah deploy pertama, jangan menghapus tabel `orders`, `services`, atau `settings`; data lama tetap dipertahankan.
+
+## Deploy otomatis GitHub → Cloudflare Workers (konfigurasi QR_Loundry)
+
+Nama Worker di Cloudflare harus **qr-loundry** dan harus sama dengan `name = "qr-loundry"` di `wrangler.toml`.
+
+### Pengaturan Cloudflare Workers Builds
+1. Cloudflare Dashboard → Workers & Pages → buka Worker `qr-loundry` → Settings → Builds.
+2. Connect repository GitHub dan pilih branch produksi `main`.
+3. Root directory: `/` (kosongkan jika UI memakai default root).
+4. Build command: `npm install`.
+5. Deploy command: `npx wrangler deploy`.
+6. Simpan pengaturan. Push commit baru ke branch `main` untuk memicu build.
+
+### Resource yang sudah ditautkan
+- D1 binding: `DB`
+- D1 database name: `qr-loundry`
+- D1 database ID: `40cfd5e3-3ed4-4585-a3ca-b14263e35fc7`
+- KV `QR_Loundry` belum dipakai oleh kode saat ini; jangan tambahkan binding KV karena Worker tidak memanggil KV.
+
+### Secrets Worker
+Di Worker `qr-loundry` → Settings → Variables and Secrets, tambahkan sebagai **Secret**:
+- `ADMIN_PASSWORD` — wajib sebelum login Owner pertama kali.
+- `VAPID_PRIVATE` — wajib untuk Web Push.
+- `GEMINI_API_KEY` — opsional, untuk asisten AI.
+
+Di `wrangler.toml`, isi `VAPID_PUBLIC` dengan public key VAPID yang sepasang dengan `VAPID_PRIVATE`, dan ubah `VAPID_EMAIL` menjadi email kontak yang benar. Jangan menaruh private key atau password di GitHub.
+
+### Database yang sudah ada
+Jangan jalankan `schema.sql` pada database produksi yang sudah berisi data. Untuk menambahkan tabel akun multi-perangkat, jalankan hanya `migrations/0002_multi_device.sql` jika tabel `users` dan `sessions` belum ada. File tersebut memakai `IF NOT EXISTS` dan aman dijalankan ulang. Jangan menghapus database lama.
