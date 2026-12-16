@@ -16,6 +16,7 @@ JSON
   npx cap add android >/dev/null
   for d in android/app/src/main/res/mipmap-*; do
     if [ -d "$d" ]; then
+      rm -f "$d/ic_launcher.xml" "$d/ic_launcher_round.xml"
       cp "$ROOT/public/icon-512.png" "$d/ic_launcher.png"
       cp "$ROOT/public/icon-512.png" "$d/ic_launcher_round.png"
       cp "$ROOT/public/icon-512.png" "$d/ic_launcher_foreground.png"
