@@ -10,8 +10,8 @@ input,textarea{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;m
 #alert{position:fixed;top:60px;left:12px;right:12px;background:#16a34a;color:#fff;padding:14px;border-radius:12px;display:none;z-index:9;font-weight:600}
 </style></head><body>
 <div id="alert"></div>
-<div id="login" style="max-width:340px;margin:20vh auto;padding:12px"><div class="card"><h2>Login Laundry</h2><input id="un" autocomplete="username" placeholder="Username (default: owner)"><input id="pw" type="password" autocomplete="current-password" placeholder="Password"><button class="b" onclick="login()" style="width:100%">Masuk</button><small>Gunakan akun masing-masing perangkat. Owner dapat membuat akun admin dan kasir.</small></div></div>
-<div id="app" hidden>
+<div id="login" hidden style="max-width:340px;margin:20vh auto;padding:12px"><div class="card"><h2>Login Laundry</h2><input id="un" autocomplete="username" placeholder="Username (default: owner)"><input id="pw" type="password" autocomplete="current-password" placeholder="Password"><button class="b" onclick="login()" style="width:100%">Masuk</button><small>Gunakan akun masing-masing perangkat. Owner dapat membuat akun admin dan kasir.</small></div></div>
+<div id="app">
 <nav><button class="on" data-t="t1">Pesanan</button><button data-t="t2">Menu</button><button data-t="t3">Pengaturan</button><button data-t="t4">Laporan</button><button data-t="t5" id="staffTab">Akun</button><button onclick="logout()">Keluar</button></nav>
 <main>
 <section id="t1"><div class="card"><button class="b" onclick="enablePush()">🔔 Aktifkan notifikasi HP</button></div><div id="orders"></div></section>
@@ -24,9 +24,10 @@ input,textarea{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;m
 const $=s=>document.querySelector(s),rp=n=>'Rp'+Number(n).toLocaleString('id-ID'),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const STATUS=['Baru','Dijemput','Dicuci','Disetrika','Diantar','Selesai'];let logo='',known=null,vapid='';
 const api=async(u,m='GET',b)=>{const r=await fetch('/api/admin'+u,{method:m,headers:{'authorization':'Bearer '+(localStorage.token||''),'content-type':'application/json'},body:b&&JSON.stringify(b)});if(r.status===401){localStorage.removeItem('token');$('#login').hidden=false;$('#app').hidden=true;throw 0}return r.json()};
-let me=null;
-async function login(){try{const r=await fetch('/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:$('#un').value||'owner',password:$('#pw').value})}).then(x=>x.json());if(!r.token)throw Error(r.error||'Login gagal');localStorage.token=r.token;me=r.user;boot()}catch(e){alert(e.message||'Login gagal')}}
-async function logout(){try{await fetch('/api/auth/logout',{method:'POST',headers:{authorization:'Bearer '+(localStorage.token||'')}})}catch(e){}localStorage.removeItem('token');location.reload()}
+let me={id:1,username:'owner',role:'owner',name:'Owner'};
+localStorage.token=localStorage.token||'direct-owner-session';
+async function login(){localStorage.token='direct-owner-session';me={id:1,username:'owner',role:'owner',name:'Owner'};boot()}
+async function logout(){location.reload()}
 document.querySelectorAll('nav [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on');['t1','t2','t3','t4','t5'].forEach(t=>$('#'+t).hidden=t!=b.dataset.t);if(b.dataset.t==='t4')rep();if(b.dataset.t==='t5')users()});
 function beep(){try{const c=new AudioContext(),o=c.createOscillator();o.connect(c.destination);o.frequency.value=880;o.start();setTimeout(()=>o.stop(),600)}catch(e){}}
 async function orders(){const L=await api('/orders');
@@ -58,5 +59,5 @@ async function boot(){$('#login').hidden=true;$('#app').hidden=false;$('#staffTa
 async function users(){const L=await api('/users');$('#users').innerHTML=L.map(u=>`<div class="card row"><div><b>${esc(u.name)}</b><br><small>${esc(u.username)} · ${u.role} · ${u.active?'Aktif':'Nonaktif'}</small></div>${u.role==='owner'?'':`<button class="b ${u.active?'r':'g'}" onclick="toggleUser(${u.id})">${u.active?'Nonaktifkan':'Aktifkan'}</button>`}</div>`).join('')}
 async function addUser(){const b={username:$('#unew').value,name:$('#nnew').value,password:$('#pnew').value,role:$('#rnew').value};const r=await api('/users','POST',b);if(r.error)return alert(r.error);$('#unew').value=$('#nnew').value=$('#pnew').value='';users();alert('Akun dibuat. Gunakan username dan password tersebut pada HP petugas.')}
 async function toggleUser(id){await api('/users/'+id+'/toggle','POST',{});users()}
-if(localStorage.token)fetch('/api/auth/me',{headers:{authorization:'Bearer '+localStorage.token}}).then(r=>r.json()).then(d=>{if(!d.user)throw Error();me=d.user;boot()}).catch(()=>{localStorage.removeItem('token')});
+boot();
 </script></body></html>
