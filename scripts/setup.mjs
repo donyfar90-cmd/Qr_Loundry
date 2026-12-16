@@ -20,24 +20,21 @@ if ((env.ADMIN_PASSWORD || '').length < 8) { console.error('Password minimal 8 k
 env.GEMINI_API_KEY = await ask('Gemini API key (kosongkan untuk lewati)', env.GEMINI_API_KEY || '');
 const email = await ask('Email kontak untuk Web Push', 'email@anda.com');
 
-let toml = readFileSync('wrangler.toml', 'utf8');
-const pubSet = !/ISI_VAPID_PUBLIC_KEY/.test(toml);
-if (!pubSet || !env.VAPID_PRIVATE) {
+if (!env.VAPID_PUBLIC || !env.VAPID_PRIVATE) {
   const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
   const j = publicKey.export({ format: 'jwk' }), d = privateKey.export({ format: 'jwk' }).d;
   const pub = Buffer.concat([Buffer.from([4]), Buffer.from(j.x, 'base64url'), Buffer.from(j.y, 'base64url')]).toString('base64url');
-  toml = toml.replace(/VAPID_PUBLIC = ".*"/, `VAPID_PUBLIC = "${pub}"`);
+  env.VAPID_PUBLIC = pub;
   env.VAPID_PRIVATE = d;
   console.log('✔ Kunci VAPID baru dibuat');
 }
-toml = toml.replace(/VAPID_EMAIL = ".*"/, `VAPID_EMAIL = "mailto:${email}"`);
-writeFileSync('wrangler.toml', toml);
+env.VAPID_EMAIL = `mailto:${email}`;
 writeFileSync('.dev.vars', Object.entries(env).map(([k, v]) => `${k}=${v}`).join('\n') + '\n');
 rl.close();
 
 run(['d1', 'migrations', 'apply', 'DB', '--remote']);
 run(['deploy']);
-for (const k of ['ADMIN_PASSWORD', 'VAPID_PRIVATE', 'GEMINI_API_KEY']) if (env[k]) run(['secret', 'put', k], env[k]);
+for (const k of ['ADMIN_PASSWORD', 'VAPID_PRIVATE', 'VAPID_PUBLIC', 'VAPID_EMAIL', 'GEMINI_API_KEY']) if (env[k]) run(['secret', 'put', k], env[k]);
 
 console.log(`
 ✔ Selesai. Buka alamat Worker Anda + /admin.html, login: owner + password tadi.
