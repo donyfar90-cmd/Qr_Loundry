@@ -8,6 +8,8 @@
 
 **Mode tanpa login (sementara):** `wrangler.toml` berisi `BYPASS_LOGIN = "true"`, jadi `/admin.html` langsung terbuka tanpa password. Untuk mengamankan kembali, ubah menjadi `"false"` (atau hapus baris itu) lalu commit.
 
+**Printer thermal Bluetooth (APK):** pasangkan printer lebih dulu di Pengaturan > Bluetooth HP, lalu di aplikasi buka tab Printer > Hubungkan Bluetooth > pilih printer > Cetak Uji Struk. Butuh APK versi terbaru (otomatis dibuild GitHub Actions saat `apk/` berubah; uninstall APK lama sebelum install yang baru). Di Chrome biasa hanya printer BLE yang bisa dicari.
+
 Catatan: pengeluaran kini tersimpan di database (sinkron antar HP). Variabel `VAPID_*` di dashboard dipertahankan (`keep_vars`). Notifikasi push hanya aktif bila `VAPID_PUBLIC`, `VAPID_PRIVATE`, dan `VAPID_EMAIL` terisi.
 
 Satu Cloudflare Worker melayani web pelanggan (`public/index.html`), aplikasi owner PWA (`public/admin.html`), API (`src/worker.js`), database D1, Web Push, dan AI Gemini.
