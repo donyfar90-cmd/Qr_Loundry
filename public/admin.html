@@ -60,6 +60,8 @@ pre.receipt{background:#0f172a;color:#f8fafc;padding:12px;border-radius:12px;fon
 <body>
 <div id="alert"></div>
 
+<div id="login" style="max-width:340px;margin:18vh auto 0;padding:12px" hidden><div class="card"><h2 style="margin:0 0 8px">Login Laundry</h2><input id="un" autocomplete="username" placeholder="Username (owner)" value="owner"><input id="pw" type="password" autocomplete="current-password" placeholder="Password"><button class="btn" type="button" id="loginBtn" style="width:100%" onclick="login()">Masuk</button><p style="font-size:12px;color:#64748b;margin:10px 0 0">Owner memakai password dari secret ADMIN_PASSWORD. Staf memakai akun yang dibuat owner.</p></div></div>
+<div id="appRoot" hidden>
 <header class="hdr">
   <div class="hdr-left">
     <h1 id="shopTitle">KASIR LAUNDRY</h1>
@@ -240,6 +242,7 @@ pre.receipt{background:#0f172a;color:#f8fafc;padding:12px;border-radius:12px;fon
   </button>
 </nav>
 
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -248,7 +251,7 @@ const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const STATUS=['Baru','Dijemput','Dicuci','Disetrika','Diantar','Selesai'];
 
 let logo='', known=null, vapid='', ordersCache=[], shopCache={}, btDevice=null, btChar=null, activeSec='secOrders';
-localStorage.token = localStorage.token || 'direct-owner-session';
+let me=null, timer=null, expensesCache=[];
 
 const api=async(u,m='GET',b)=>{
   const r=await fetch('/api/admin'+u,{
@@ -256,6 +259,7 @@ const api=async(u,m='GET',b)=>{
     headers:{'authorization':'Bearer '+(localStorage.token||''),'content-type':'application/json'},
     body:b?JSON.stringify(b):undefined
   });
+  if(r.status===401){showLogin();return {error:'unauthorized'}}
   return r.json();
 };
 
@@ -263,11 +267,11 @@ function todayWIB(){
   return new Date(Date.now()+7*36e5).toISOString().slice(0,10);
 }
 
-function getExpenses(){
-  try{return JSON.parse(localStorage.getItem('laundry_expenses')||'[]')}catch(e){return []}
-}
-function saveExpenses(arr){
-  localStorage.setItem('laundry_expenses',JSON.stringify(arr));
+function getExpenses(){return expensesCache}
+async function loadExpenses(){
+  if(me&&me.role==='cashier')return;
+  const L=await api('/expenses');
+  if(Array.isArray(L)){expensesCache=L;updateSummary();if(!$('#secExpense').hidden)renderExpenses()}
 }
 
 function updateSummary(){
@@ -277,13 +281,38 @@ function updateSummary(){
     return d===td;
   });
   const omzet=todayOrders.reduce((s,o)=>s+Number(o.total||0),0);
-  const exps=getExpenses().filter(e=>e.date===td);
+  const exps=getExpenses().filter(e=>e.d===td);
   const expSum=exps.reduce((s,e)=>s+Number(e.amount||0),0);
   $('#omzetToday').textContent=rp(omzet);
   $('#expToday').textContent=rp(expSum);
   $('#profitToday').textContent=rp(omzet-expSum);
 }
 
+function applyRole(){
+  const hide={cashier:['secMenu','secReport','secSetting','secExpense','secStaff'],admin:['secSetting','secStaff']}[me&&me.role]||[];
+  document.querySelectorAll('#gridMenu .tile').forEach(t=>{t.style.display=hide.includes(t.dataset.sec)?'none':''});
+}
+function showLogin(){
+  localStorage.removeItem('token');
+  try{window.NativeBridge&&NativeBridge.setToken('')}catch(e){}
+  $('#appRoot').hidden=true;$('#login').hidden=false;
+}
+async function login(){
+  const btn=$('#loginBtn');btn.disabled=true;
+  try{
+    const r=await fetch('/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:$('#un').value||'owner',password:$('#pw').value})}).then(x=>x.json());
+    if(!r.token)throw Error(r.error||'Login gagal');
+    localStorage.token=r.token;me=r.user;$('#pw').value='';boot();
+  }catch(e){alert(e.message||'Login gagal')}
+  btn.disabled=false;
+}
+async function boot(){
+  try{window.NativeBridge&&NativeBridge.setToken(localStorage.token||'')}catch(e){}
+  $('#login').hidden=true;$('#appRoot').hidden=false;applyRole();
+  openSec('secOrders');
+  await refreshAll();
+  if(!timer)timer=setInterval(()=>loadOrders().catch(()=>{}),5000);
+}
 function openSec(secId){
   activeSec=secId;
   $('#navHome').classList.add('on');
@@ -318,8 +347,10 @@ function switchBottom(mode){
   }
 }
 
-function logoutOwner(){
-  if(confirm('Keluar dari sesi owner?'))location.reload();
+async function logoutOwner(){
+  if(!confirm('Keluar dari akun ini?'))return;
+  try{await fetch('/api/auth/logout',{method:'POST',headers:{authorization:'Bearer '+(localStorage.token||'')}})}catch(e){}
+  showLogin();location.reload();
 }
 
 function beep(){
@@ -448,23 +479,22 @@ async function loadReport(){
     `<div class="card"><b>Rekap Per Hari</b>${R.map(r=>`<div class="row"><span>${r.d}</span><span>${r.n} order</span><b>${rp(r.done)}</b></div>`).join('')||'<br><small>Belum ada data.</small>'}</div>`;
 }
 
-function addExpense(){
+async function addExpense(){
   const name=$('#en').value.trim(), amount=Number($('#ea').value||0);
   if(!name||amount<=0)return alert('Isi keterangan dan nominal pengeluaran.');
-  const arr=getExpenses();
-  arr.unshift({id:Date.now(),date:todayWIB(),name,amount});
-  saveExpenses(arr);
+  const r=await api('/expenses','POST',{name,amount});
+  if(r.error)return alert(r.error);
   $('#en').value='';$('#ea').value='';
-  renderExpenses();updateSummary();
+  await loadExpenses();
 }
-function delExpense(id){
-  saveExpenses(getExpenses().filter(e=>e.id!==id));
-  renderExpenses();updateSummary();
+async function delExpense(id){
+  if(!confirm('Hapus pengeluaran ini?'))return;
+  await api('/expenses/'+id+'/delete','POST',{});
+  await loadExpenses();
 }
 function renderExpenses(){
-  const arr=getExpenses();
-  $('#expList').innerHTML=arr.map(e=>`<div class="card row" style="margin-top:0">
-    <div><b>${esc(e.name)}</b><br><small>${e.date}</small></div>
+  $('#expList').innerHTML=expensesCache.map(e=>`<div class="card row" style="margin-top:0">
+    <div><b>${esc(e.name)}</b><br><small>${esc(e.d)}</small></div>
     <div class="row" style="margin:0"><b>${rp(e.amount)}</b><button class="btn sm red" type="button" onclick="delExpense(${e.id})">✕</button></div>
   </div>`).join('')||'<div class="card">Belum ada catatan pengeluaran.</div>';
 }
@@ -648,9 +678,7 @@ function copyReceiptText(){
 function encodeEscPos(text){
   const enc=new TextEncoder();
   const initCmd=new Uint8Array([0x1B,0x40]);
-  const body=enc.encode(text.replace(/
-/g,'
-'));
+  const body=enc.encode(text.replace(/\r?\n/g,'\n'));
   const feedCmd=new Uint8Array([0x0A,0x0A,0x0A]);
   const out=new Uint8Array(initCmd.length+body.length+feedCmd.length);
   out.set(initCmd,0);
@@ -737,10 +765,17 @@ async function refreshAll(){
   await loadShop();
   await loadOrders();
   await loadSvc();
+  await loadExpenses();
 }
 
-refreshAll();
-setInterval(()=>loadOrders().catch(()=>{}),5000);
+(async()=>{
+  if(!localStorage.token)return showLogin();
+  try{
+    const r=await fetch('/api/auth/me',{headers:{authorization:'Bearer '+localStorage.token}});
+    if(!r.ok)throw 0;
+    me=(await r.json()).user;boot();
+  }catch(e){showLogin()}
+})();
 </script>
 </body>
 </html>
