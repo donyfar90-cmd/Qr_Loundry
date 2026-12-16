@@ -309,6 +309,7 @@ async function login(){
 async function boot(){
   try{window.NativeBridge&&NativeBridge.setToken(localStorage.token||'')}catch(e){}
   $('#login').hidden=true;$('#appRoot').hidden=false;applyRole();
+  if(me&&me.bypass&&!$('#bpBar')){const d=document.createElement('div');d.id='bpBar';d.style.cssText='background:#fef3c7;color:#92400e;font-size:12px;padding:6px 10px;text-align:center';d.textContent='⚠️ Mode tanpa login aktif (sementara). Matikan BYPASS_LOGIN sebelum dipakai umum.';$('#appRoot').prepend(d)}
   openSec('secOrders');
   await refreshAll();
   if(!timer)timer=setInterval(()=>loadOrders().catch(()=>{}),5000);
@@ -769,9 +770,8 @@ async function refreshAll(){
 }
 
 (async()=>{
-  if(!localStorage.token)return showLogin();
   try{
-    const r=await fetch('/api/auth/me',{headers:{authorization:'Bearer '+localStorage.token}});
+    const r=await fetch('/api/auth/me',{headers:{authorization:'Bearer '+(localStorage.token||'')}});
     if(!r.ok)throw 0;
     me=(await r.json()).user;boot();
   }catch(e){showLogin()}
