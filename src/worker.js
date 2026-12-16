@@ -2,33 +2,50 @@ import { buildPushPayload } from '@block65/webcrypto-web-push';
 const STATUS = ['Baru','Dijemput','Dicuci','Disetrika','Diantar','Selesai'];
 const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
 const rp = n => 'Rp' + Number(n).toLocaleString('id-ID');
-const DEFAULT_VAPID_PUBLIC = 'BGPUK800Cqo4WPwLKv_FNkg01g9wWdaLYHLLfGTlIY029BQkpQO6rbEJqj0RZabx-Geid7MIOo6fjrjckTxNxBE';
-const DEFAULT_VAPID_PRIVATE = 'PH7TwIPRley5XHSMnDrl_syA6IXdKOTxXvowJDA4hMY';
-const DEFAULT_VAPID_EMAIL = 'mailto:admin@qr-loundry.workers.dev';
 
+const SCHEMA = [
+  'create table if not exists settings(k text primary key, v text)',
+  "create table if not exists services(id integer primary key autoincrement, name text, price integer, unit text default 'kg', active integer default 1)",
+  'create table if not exists orders(code text primary key, name text, phone text, address text, note text, items text, total integer, status text, history text, created integer, fee integer default 0)',
+  'create table if not exists push_subs(id integer primary key autoincrement, sub text unique)',
+  "create table if not exists users(id integer primary key autoincrement, username text not null unique, password_hash text not null, role text not null check(role in ('owner','admin','cashier')), name text not null, active integer not null default 1, created integer not null)",
+  'create table if not exists sessions(token_hash text primary key, user_id integer not null references users(id) on delete cascade, expires integer not null, created integer not null)',
+  'create index if not exists idx_sessions_expiry on sessions(expires)',
+  'create table if not exists rate_limits(k text primary key, n integer not null, exp integer not null)',
+  'create table if not exists expenses(id integer primary key autoincrement, name text not null, amount integer not null, d text not null, created integer not null)'
+];
+let schemaReady = false;
+// Tabel dibuat otomatis saat pertama dipakai: tidak perlu menjalankan SQL manual.
+async function ensureSchema(env) {
+  if (schemaReady) return;
+  await env.DB.batch(SCHEMA.map(q => env.DB.prepare(q)));
+  try { await env.DB.prepare('alter table orders add column fee integer default 0').run(); } catch (e) {}
+  schemaReady = true;
+}
+const validVapid = v => v && !String(v).startsWith('ISI_') ? v : '';
+const geminiKey = env => env.GEMINI_API_KEY || (/^AIza/.test(env.GEMINI_MODEL || '') ? env.GEMINI_MODEL : '');
+const geminiModel = env => /^gemini-[\w.\-]+$/.test(env.GEMINI_MODEL || '') ? env.GEMINI_MODEL : 'gemini-2.5-flash';
 async function shopData(env) {
   const s = Object.fromEntries((await env.DB.prepare('select k,v from settings').all()).results.map(r => [r.k, r.v]));
   const services = (await env.DB.prepare('select * from services where active=1 order by name').all()).results;
   return { shop: s, services };
 }
 async function gemini(env, sys, text) {
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.GEMINI_MODEL || 'gemini-2.5-flash'}:generateContent`, {
-    method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel(env)}:generateContent`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': geminiKey(env) },
     body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text }] }] })
   });
   const d = await r.json();
   return d.candidates?.[0]?.content?.parts?.[0]?.text || 'Maaf, asisten sedang sibuk. Silakan hubungi kami langsung.';
 }
 async function push(env, title, body) {
+  if (!validVapid(env.VAPID_PUBLIC) || !env.VAPID_PRIVATE) return;
   const subs = (await env.DB.prepare('select * from push_subs').all()).results;
-  const vapidPublic = env.VAPID_PUBLIC && !env.VAPID_PUBLIC.startsWith('ISI_') ? env.VAPID_PUBLIC : DEFAULT_VAPID_PUBLIC;
-  const vapidPrivate = env.VAPID_PRIVATE || DEFAULT_VAPID_PRIVATE;
-  const vapidEmail = env.VAPID_EMAIL && env.VAPID_EMAIL !== 'mailto:email@anda.com' ? env.VAPID_EMAIL : DEFAULT_VAPID_EMAIL;
   await Promise.all(subs.map(async s => {
     try {
       const sub = JSON.parse(s.sub);
       const pl = await buildPushPayload({ data: JSON.stringify({ title, body }), options: { ttl: 3600 } }, sub,
-        { subject: vapidEmail, publicKey: vapidPublic, privateKey: vapidPrivate });
+        { subject: env.VAPID_EMAIL, publicKey: env.VAPID_PUBLIC, privateKey: env.VAPID_PRIVATE });
       const r = await fetch(sub.endpoint, pl);
       if (r.status === 404 || r.status === 410) await env.DB.prepare('delete from push_subs where id=?').bind(s.id).run();
     } catch (e) {}
@@ -60,35 +77,46 @@ async function limited(env, req, name, max, windowMs) {
   } catch (e) { return false; }
 }
 const TOO_MANY = () => J({ error: 'Terlalu banyak permintaan. Coba lagi beberapa menit lagi.' }, 429);
-const OWNER_USER = { id: 1, username: 'owner', role: 'owner', name: 'Owner', active: 1 };
 async function ensureOwner(env) {
-  if (!env.DB) return;
-  try {
-    const row = await env.DB.prepare('select id from users where username=?').bind('owner').first();
-    if (!row) await env.DB.prepare('insert into users(username,password_hash,role,name,active,created) values(?,?,?,?,1,?)').bind('owner', 'direct-owner-access', 'owner', 'Owner', Date.now()).run();
-  } catch (e) {}
+  if (!env.ADMIN_PASSWORD) return;
+  const row = await env.DB.prepare('select id,password_hash from users where username=?').bind('owner').first();
+  // Password owner selalu mengikuti secret ADMIN_PASSWORD
+  if (row) { let ok = false; try { ok = await verifyPassword(env.ADMIN_PASSWORD, row.password_hash); } catch (e) {} if (!ok) await env.DB.prepare("update users set password_hash=?, role='owner', active=1 where id=?").bind(await passwordHash(env.ADMIN_PASSWORD), row.id).run(); }
+  if (!row) await env.DB.prepare('insert into users(username,password_hash,role,name,active,created) values(?,?,?,?,1,?)').bind('owner', await passwordHash(env.ADMIN_PASSWORD), 'owner', 'Owner', Date.now()).run();
 }
 async function currentUser(req, env) {
-  await ensureOwner(env);
-  return OWNER_USER;
+  const raw = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i,'');
+  if (!raw) return null;
+  const row = await env.DB.prepare('select u.id,u.username,u.role,u.name,u.active from sessions s join users u on u.id=s.user_id where s.token_hash=? and s.expires>?').bind(await hash(raw), Date.now()).first();
+  return row && row.active ? row : null;
 }
 
 export default {
   async fetch(req, env, ctx) {
     const p = new URL(req.url).pathname, m = req.method;
     try {
-      if (p === '/api/health') return J({ ok: true, time: Date.now() });
-      if (p === '/api/shop') {
-        const vapid = env.VAPID_PUBLIC && !env.VAPID_PUBLIC.startsWith('ISI_') ? env.VAPID_PUBLIC : DEFAULT_VAPID_PUBLIC;
-        return J({ ...(await shopData(env)), vapid });
+      if (p.startsWith('/api/') && p !== '/api/health') {
+        if (!env.DB) return J({ error: 'Database D1 belum terhubung (binding bernama DB)' }, 500);
+        await ensureSchema(env);
       }
+      if (p === '/api/health') return J({ ok: true, time: Date.now() });
+      if (p === '/api/shop') return J({ ...(await shopData(env)), vapid: validVapid(env.VAPID_PUBLIC) });
 
       if (p === '/api/auth/login' && m === 'POST') {
+        if (await limited(env, req, 'login', 10, 600000)) return TOO_MANY();
+        await env.DB.prepare('delete from sessions where expires<?').bind(Date.now()).run().catch(() => {});
+        if (!env.ADMIN_PASSWORD) return J({ error: 'Password owner belum diatur. Tambahkan secret ADMIN_PASSWORD di Cloudflare lalu klik Deploy.' }, 500);
         await ensureOwner(env);
-        return J({ token: 'direct-owner-session', expires: Date.now() + 365*86400000, user: OWNER_USER });
+        const b = await req.json(), username = String(b.username||'').trim().toLowerCase(), password = String(b.password||'');
+        if (!username || !password || password.length > 200) return J({error:'Username dan password wajib diisi'},400);
+        const u = await env.DB.prepare('select * from users where username=? and active=1').bind(username).first();
+        if (!u || !(await verifyPassword(password, u.password_hash))) return J({error:'Username atau password salah'},401);
+        const t = token(), expires = Date.now() + 7*86400000;
+        await env.DB.prepare('insert into sessions(token_hash,user_id,expires,created) values(?,?,?,?)').bind(await hash(t),u.id,expires,Date.now()).run();
+        return J({token:t, expires, user:{id:u.id,username:u.username,role:u.role,name:u.name}});
       }
-      if (p === '/api/auth/me') { const u=await currentUser(req,env); return J({user:u}); }
-      if (p === '/api/auth/logout' && m === 'POST') { return J({ok:true}); }
+      if (p === '/api/auth/me') { const u=await currentUser(req,env); return u?J({user:u}):J({error:'unauthorized'},401); }
+      if (p === '/api/auth/logout' && m === 'POST') { const raw=(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,''); if(raw) await env.DB.prepare('delete from sessions where token_hash=?').bind(await hash(raw)).run(); return J({ok:true}); }
 
 
       if (p === '/api/order' && m === 'POST') {
@@ -130,6 +158,7 @@ Urutan proses: ${STATUS.join(' → ')}.${ctxo}`;
 
       if (p.startsWith('/api/admin/')) {
         const user = await currentUser(req, env);
+        if (!user) return J({ error: 'unauthorized' }, 401);
         const D = env.DB;
         if (p === '/api/admin/users' && m === 'GET') {
           if (user.role !== 'owner') return J({error:'forbidden'},403);
@@ -147,6 +176,19 @@ Urutan proses: ${STATUS.join(' → ')}.${ctxo}`;
         if (p === '/api/admin/orders') return J((await D.prepare('select * from orders order by created desc limit 100').all()).results.map(shape));
         if (p === '/api/admin/services') return J((await D.prepare('select * from services order by name').all()).results);
         if (p === '/api/admin/push' && m === 'POST') { await D.prepare('insert or ignore into push_subs(sub) values(?)').bind(JSON.stringify(await req.json())).run(); return J({ ok: 1 }); }
+        if (p === '/api/admin/expenses') {
+          if (user.role === 'cashier') return J({ error: 'forbidden' }, 403);
+          if (m === 'GET') return J((await D.prepare('select id,name,amount,d from expenses order by created desc limit 300').all()).results);
+          if (m === 'POST') {
+            const b = await req.json(), name = String(b.name || '').trim().slice(0, 120), amount = Math.round(+b.amount);
+            if (!name || !(amount > 0)) return J({ error: 'Isi keterangan dan nominal pengeluaran' }, 400);
+            const d = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+            await D.prepare('insert into expenses(name,amount,d,created) values(?,?,?,?)').bind(name, amount, d, Date.now()).run();
+            return J({ ok: true });
+          }
+        }
+        const ex = p.match(/^\/api\/admin\/expenses\/(\d+)\/delete$/);
+        if (ex && m === 'POST') { if (user.role === 'cashier') return J({ error: 'forbidden' }, 403); await D.prepare('delete from expenses where id=?').bind(+ex[1]).run(); return J({ ok: true }); }
         if (p === '/api/admin/report') { if(user.role==='cashier') return J({error:'forbidden'},403); return J((await D.prepare("select strftime('%Y-%m-%d',created/1000,'unixepoch','+7 hours') d,count(*) n,sum(case when status='Selesai' then total else 0 end) done,sum(total) t from orders group by d order by d desc limit 30").all()).results); }
         if (p === '/api/admin/shop' && m === 'POST') { if(user.role!=='owner') return J({error:'forbidden'},403);
           const b = await req.json();
