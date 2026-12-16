@@ -11,11 +11,11 @@
 <style>
 :root{--teal:#0d9488;--teal-dark:#0f766e;--teal-soft:#ccfbf1;--bg:#f1f5f9;--card:#ffffff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:78px}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:84px}
 .hdr{background:linear-gradient(135deg,var(--teal),var(--teal-dark));color:#fff;padding:16px 16px 28px;border-bottom-left-radius:22px;border-bottom-right-radius:22px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .hdr-left h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.2px}
-.hdr-left small{display:block;opacity:.9;font-size:12px;margin-top:2px}
-.hdr-badge{width:44px;height:44px;border-radius:12px;background:#fff;color:var(--teal);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;overflow:hidden;box-shadow:0 2px 8px #0002;flex-shrink:0}
+.hdr-left small{display:block;opacity:.92;font-size:12px;margin-top:2px}
+.hdr-badge{width:46px;height:46px;border-radius:12px;background:#fff;color:var(--teal-dark);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;overflow:hidden;box-shadow:0 2px 8px #0002;flex-shrink:0}
 .hdr-badge img{width:100%;height:100%;object-fit:cover}
 .wrap{max-width:640px;margin:-18px auto 0;padding:0 12px}
 .card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 2px 10px #0f172a0d;border:1px solid var(--line)}
@@ -29,11 +29,11 @@ body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;bac
 .owner-btn{background:none;border:0;color:var(--ink);font:inherit;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;cursor:pointer;padding:0}
 .owner-icon{width:30px;height:30px;border-radius:8px;background:#fee2e2;color:#dc2626;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
 .grid-menu{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;box-shadow:0 1px 6px #0f172a08;transition:transform .12s,border-color .12s}
+.tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;box-shadow:0 1px 6px #0f172a08;transition:transform .12s,border-color .12s,background .12s;user-select:none}
 .tile:active{transform:scale(.97)}
 .tile.on{border-color:var(--teal);background:#f0fdfa}
 .tile-ico{width:42px;height:42px;border-radius:12px;background:var(--teal-soft);color:var(--teal-dark);display:flex;align-items:center;justify-content:center;font-size:20px}
-.tile span{font-size:11px;font-weight:600;color:var(--ink);text-align:center;line-height:1.2}
+.tile span{font-size:11px;font-weight:700;color:var(--ink);text-align:center;line-height:1.2}
 .sec-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 10px}
 .sec-hdr h2{margin:0;font-size:16px}
 .btn{background:var(--teal);color:#fff;border:0;border-radius:10px;padding:10px 13px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
@@ -79,104 +79,117 @@ pre.receipt{background:#0f172a;color:#f8fafc;padding:12px;border-radius:12px;fon
   </div>
 
   <div class="owner-bar">
-    <button class="owner-btn" onclick="logoutOwner()">
+    <button class="owner-btn" type="button" onclick="logoutOwner()">
       <span class="owner-icon">⎋</span>
       <span>Keluar sebagai owner</span>
     </button>
-    <button class="btn sm sec" onclick="refreshAll()">↻ Segarkan</button>
+    <button class="btn sm sec" type="button" onclick="refreshAll()">↻ Segarkan</button>
   </div>
 
   <div class="grid-menu" id="gridMenu">
-    <div class="tile on" data-sec="secOrders" onclick="openSec('secOrders',this)"><div class="tile-ico">🧺</div><span>Pesanan</span></div>
-    <div class="tile" data-sec="secMenu" onclick="openSec('secMenu',this)"><div class="tile-ico">🧼</div><span>Layanan</span></div>
-    <div class="tile" data-sec="secCustomer" onclick="openSec('secCustomer',this)"><div class="tile-ico">👥</div><span>Pelanggan</span></div>
-    <div class="tile" data-sec="secReport" onclick="openSec('secReport',this)"><div class="tile-ico">📊</div><span>Laporan</span></div>
-    <div class="tile" data-sec="secSetting" onclick="openSec('secSetting',this)"><div class="tile-ico">⚙️</div><span>Pengaturan</span></div>
-    <div class="tile" data-sec="secExpense" onclick="openSec('secExpense',this)"><div class="tile-ico">💸</div><span>Pengeluaran</span></div>
-    <div class="tile" data-sec="secQr" onclick="openSec('secQr',this)"><div class="tile-ico">📱</div><span>QR Toko</span></div>
-    <div class="tile" data-sec="secStaff" onclick="openSec('secStaff',this)"><div class="tile-ico">🔐</div><span>Akun Staf</span></div>
+    <div class="tile on" data-sec="secOrders"><div class="tile-ico">🧺</div><span>Pesanan</span></div>
+    <div class="tile" data-sec="secMenu"><div class="tile-ico">🧼</div><span>Layanan</span></div>
+    <div class="tile" data-sec="secCustomer"><div class="tile-ico">👥</div><span>Pelanggan</span></div>
+    <div class="tile" data-sec="secReport"><div class="tile-ico">📊</div><span>Laporan</span></div>
+    <div class="tile" data-sec="secSetting"><div class="tile-ico">⚙️</div><span>Pengaturan</span></div>
+    <div class="tile" data-sec="secExpense"><div class="tile-ico">💸</div><span>Pengeluaran</span></div>
+    <div class="tile" data-sec="secQr"><div class="tile-ico">📱</div><span>QR Toko</span></div>
+    <div class="tile" data-sec="secStaff"><div class="tile-ico">🔐</div><span>Akun Staf</span></div>
   </div>
 
   <br>
 
   <!-- PESANAN -->
-  <section id="secOrders">
+  <section id="secOrders" class="panel-sec">
     <div class="sec-hdr">
       <h2>Daftar Pesanan</h2>
-      <button class="btn sm grn" onclick="enablePush()">🔔 Notif HP</button>
+      <button class="btn sm grn" type="button" onclick="enablePush()">🔔 Notif HP</button>
     </div>
     <div id="ordersList">Memuat pesanan...</div>
   </section>
 
   <!-- LAYANAN / MENU -->
-  <section id="secMenu" hidden>
+  <section id="secMenu" class="panel-sec" hidden>
     <div class="sec-hdr"><h2>Layanan Laundry</h2></div>
     <div class="card">
       <b>Tambah Layanan Baru</b>
       <input id="sn" placeholder="Nama layanan (cth: Cuci Komplit Kiloan)">
       <input id="sp" type="number" placeholder="Harga (Rp)">
       <input id="su" value="kg" placeholder="Satuan (kg, pcs, bedcover)">
-      <button class="btn" onclick="addSvc()">+ Simpan Layanan</button>
+      <button class="btn" type="button" onclick="addSvc()">+ Simpan Layanan</button>
     </div>
     <div id="svcList"></div>
   </section>
 
   <!-- PELANGGAN -->
-  <section id="secCustomer" hidden>
+  <section id="secCustomer" class="panel-sec" hidden>
     <div class="sec-hdr"><h2>Data Pelanggan</h2></div>
     <div id="custList"></div>
   </section>
 
   <!-- LAPORAN -->
-  <section id="secReport" hidden>
+  <section id="secReport" class="panel-sec" hidden>
     <div class="sec-hdr"><h2>Laporan Penjualan</h2></div>
     <div id="repBox"></div>
   </section>
 
   <!-- PENGATURAN -->
-  <section id="secSetting" hidden>
-    <div class="sec-hdr"><h2>Pengaturan Toko</h2></div>
+  <section id="secSetting" class="panel-sec" hidden>
+    <div class="sec-hdr"><h2>Pengaturan Toko &amp; Branding</h2></div>
     <div class="card">
-      <b>Profil Laundry</b>
-      <input id="fn" placeholder="Nama laundry">
-      <input id="ft" placeholder="Slogan / info promo">
-      <input id="fp" placeholder="No. WhatsApp owner (628...)">
-      <input id="fo" type="number" placeholder="Ongkir jemput-antar (Rp, 0 = gratis)">
-      <input id="ff" type="number" placeholder="Gratis ongkir minimal belanja (Rp)">
-      <textarea id="fi" rows="3" placeholder="Info toko untuk AI (alamat, jam buka, estimasi selesai)"></textarea>
-      <label>Warna Utama</label>
+      <b>Profil &amp; Identitas Kasir Laundry</b>
+      <label style="font-size:12px;font-weight:700">Nama Kasir / Toko Laundry</label>
+      <input id="fn" placeholder="Contoh: Kasir Berkah Laundry">
+      <label style="font-size:12px;font-weight:700">Slogan / Info Terbaru</label>
+      <input id="ft" placeholder="Contoh: Bersih, Wangi, Antar Jemput Gratis">
+      <label style="font-size:12px;font-weight:700">No. WhatsApp Owner</label>
+      <input id="fp" placeholder="Contoh: 6281234567890">
+      <label style="font-size:12px;font-weight:700">Ongkir Jemput-Antar (Rp)</label>
+      <input id="fo" type="number" placeholder="0 = gratis">
+      <label style="font-size:12px;font-weight:700">Gratis Ongkir Minimal Belanja (Rp)</label>
+      <input id="ff" type="number" placeholder="0 = tidak ada minimal">
+      <label style="font-size:12px;font-weight:700">Info Toko untuk Asisten AI</label>
+      <textarea id="fi" rows="3" placeholder="Alamat, jam buka, estimasi selesai, ketentuan"></textarea>
+      <label style="font-size:12px;font-weight:700">Warna Tema</label>
       <input id="fc" type="color" value="#0d9488">
-      <label>Logo Toko</label>
+      <label style="font-size:12px;font-weight:700">Logo Kasir Laundry</label>
       <input id="fl" type="file" accept="image/*">
-      <img id="pv" style="width:64px;height:64px;border-radius:12px;object-fit:cover;display:block;margin-bottom:8px">
-      <button class="btn" onclick="saveShop()">Simpan Pengaturan</button>
+      <div class="row" style="justify-content:flex-start;margin:4px 0 10px">
+        <img id="pv" alt="Preview Logo" style="width:64px;height:64px;border-radius:12px;object-fit:cover;border:1px solid #cbd5e1;display:none">
+        <button class="btn sm sec" type="button" onclick="clearLogo()">Hapus Logo</button>
+      </div>
+      <button class="btn" type="button" onclick="saveShop()">Simpan Pengaturan</button>
     </div>
   </section>
 
   <!-- PENGELUARAN -->
-  <section id="secExpense" hidden>
+  <section id="secExpense" class="panel-sec" hidden>
     <div class="sec-hdr"><h2>Catat Pengeluaran</h2></div>
     <div class="card">
       <b>Tambah Pengeluaran Harian</b>
       <input id="en" placeholder="Keterangan (cth: Deterjen, Parfum, Plastik)">
       <input id="ea" type="number" placeholder="Nominal (Rp)">
-      <button class="btn" onclick="addExpense()">+ Simpan Pengeluaran</button>
+      <button class="btn" type="button" onclick="addExpense()">+ Simpan Pengeluaran</button>
     </div>
     <div id="expList"></div>
   </section>
 
   <!-- QR TOKO -->
-  <section id="secQr" hidden>
-    <div class="sec-hdr"><h2>QR Code Pelanggan</h2></div>
+  <section id="secQr" class="panel-sec" hidden>
+    <div class="sec-hdr"><h2>QR Code Menu Customer</h2></div>
     <div class="card" style="text-align:center">
-      <p><small>Scan QR ini untuk membuka halaman pemesanan pelanggan.</small></p>
-      <div id="qrBox" style="display:flex;justify-content:center;margin:10px 0"></div>
+      <p><small>Scan QR ini untuk membuka halaman pemesanan customer (terhubung ke Cloudflare Worker).</small></p>
+      <div id="qrBox" style="display:flex;justify-content:center;margin:12px 0"></div>
       <p id="qrUrl" style="word-break:break-all;font-size:12px;color:var(--muted)"></p>
+      <div class="row" style="justify-content:center">
+        <a id="openCustomerLink" class="btn sm" href="/" target="_blank">Buka Menu Customer</a>
+        <button class="btn sm sec" type="button" onclick="copyQrLink()">Salin Link</button>
+      </div>
     </div>
   </section>
 
   <!-- AKUN STAF -->
-  <section id="secStaff" hidden>
+  <section id="secStaff" class="panel-sec" hidden>
     <div class="sec-hdr"><h2>Akun Staf</h2></div>
     <div class="card">
       <b>Tambah Akun Petugas</b>
@@ -184,19 +197,19 @@ pre.receipt{background:#0f172a;color:#f8fafc;padding:12px;border-radius:12px;fon
       <input id="nnew" placeholder="Nama petugas">
       <input id="pnew" type="password" placeholder="Password minimal 8 karakter">
       <select id="rnew"><option value="cashier">Kasir</option><option value="admin">Admin</option></select>
-      <button class="btn" onclick="addUser()">Buat Akun</button>
+      <button class="btn" type="button" onclick="addUser()">Buat Akun</button>
     </div>
     <div id="usersList"></div>
   </section>
 
   <!-- PRINTER BLUETOOTH -->
-  <section id="secPrinter" hidden>
+  <section id="secPrinter" class="panel-sec" hidden>
     <div class="sec-hdr"><h2>Printer Bluetooth Thermal</h2></div>
     <div class="card">
       <div class="printer-status" id="btStatus">Status: Belum terhubung ke printer Bluetooth</div>
       <div class="row">
-        <button class="btn blu" onclick="connectBluetooth()">🖨️ Hubungkan Printer Bluetooth</button>
-        <button class="btn sec" onclick="printTestReceipt()">📄 Cetak Uji Struk</button>
+        <button class="btn blu" type="button" onclick="connectBluetooth()">🖨️ Hubungkan Bluetooth</button>
+        <button class="btn sec" type="button" onclick="printTestReceipt()">📄 Cetak Uji Struk</button>
       </div>
       <div class="printer-box">
         <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px">Lebar Kertas Thermal</label>
@@ -207,8 +220,8 @@ pre.receipt{background:#0f172a;color:#f8fafc;padding:12px;border-radius:12px;fon
         <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px">Pilih Pesanan untuk Dicetak</label>
         <select id="receiptOrderSelect" onchange="renderReceiptPreview()"></select>
         <div class="row">
-          <button class="btn grn" onclick="printSelectedOrder()">🖨️ Cetak Struk Pesanan</button>
-          <button class="btn sec" onclick="copyReceiptText()">📋 Salin Teks Struk</button>
+          <button class="btn grn" type="button" onclick="printSelectedOrder()">🖨️ Cetak Struk Pesanan</button>
+          <button class="btn sec" type="button" onclick="copyReceiptText()">📋 Salin Teks Struk</button>
         </div>
         <pre class="receipt" id="receiptPreview"></pre>
       </div>
@@ -217,11 +230,11 @@ pre.receipt{background:#0f172a;color:#f8fafc;padding:12px;border-radius:12px;fon
 </div>
 
 <nav class="bnav">
-  <button class="on" id="navHome" onclick="switchBottom('home')">
+  <button class="on" id="navHome" type="button" onclick="switchBottom('home')">
     <span>🏠</span>
     Beranda
   </button>
-  <button id="navPrinter" onclick="switchBottom('printer')">
+  <button id="navPrinter" type="button" onclick="switchBottom('printer')">
     <span>🖨️</span>
     Printer
   </button>
@@ -234,14 +247,14 @@ const rp=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const STATUS=['Baru','Dijemput','Dicuci','Disetrika','Diantar','Selesai'];
 
-let logo='', known=null, vapid='', ordersCache=[], shopCache={}, btDevice=null, btChar=null;
+let logo='', known=null, vapid='', ordersCache=[], shopCache={}, btDevice=null, btChar=null, activeSec='secOrders';
 localStorage.token = localStorage.token || 'direct-owner-session';
 
 const api=async(u,m='GET',b)=>{
   const r=await fetch('/api/admin'+u,{
     method:m,
     headers:{'authorization':'Bearer '+(localStorage.token||''),'content-type':'application/json'},
-    body:b&&JSON.stringify(b)
+    body:b?JSON.stringify(b):undefined
   });
   return r.json();
 };
@@ -271,38 +284,37 @@ function updateSummary(){
   $('#profitToday').textContent=rp(omzet-expSum);
 }
 
-function showAllSections(hide){
-  ['secOrders','secMenu','secCustomer','secReport','secSetting','secExpense','secQr','secStaff','secPrinter']
-    .forEach(id=>{const el=$('#'+id);if(el)el.hidden=hide;});
-}
-
-function openSec(secId, tileEl){
+function openSec(secId){
+  activeSec=secId;
   $('#navHome').classList.add('on');
   $('#navPrinter').classList.remove('on');
-  showAllSections(true);
-  $('#'+secId).hidden=false;
-  document.querySelectorAll('#gridMenu .tile').forEach(t=>t.classList.remove('on'));
-  if(tileEl)tileEl.classList.add('on');
+  document.querySelectorAll('.panel-sec').forEach(sec=>{
+    sec.hidden = (sec.id !== secId);
+  });
+  document.querySelectorAll('#gridMenu .tile').forEach(tile=>{
+    tile.classList.toggle('on', tile.dataset.sec === secId);
+  });
   if(secId==='secReport')loadReport();
   if(secId==='secCustomer')renderCustomers();
   if(secId==='secExpense')renderExpenses();
   if(secId==='secStaff')loadUsers();
+  if(secId==='secQr')renderQrBox();
 }
+
+document.querySelectorAll('#gridMenu .tile').forEach(tile=>{
+  tile.addEventListener('click',()=>openSec(tile.dataset.sec));
+});
 
 function switchBottom(mode){
   if(mode==='printer'){
     $('#navPrinter').classList.add('on');
     $('#navHome').classList.remove('on');
     document.querySelectorAll('#gridMenu .tile').forEach(t=>t.classList.remove('on'));
-    showAllSections(true);
-    $('#secPrinter').hidden=false;
+    document.querySelectorAll('.panel-sec').forEach(sec=>{ sec.hidden = (sec.id !== 'secPrinter'); });
     populateOrderSelect();
     renderReceiptPreview();
   }else{
-    $('#navHome').classList.add('on');
-    $('#navPrinter').classList.remove('on');
-    const firstTile=document.querySelector('#gridMenu .tile');
-    openSec('secOrders', firstTile);
+    openSec(activeSec==='secPrinter'?'secOrders':activeSec);
   }
 }
 
@@ -314,27 +326,60 @@ function beep(){
   try{const c=new AudioContext(),o=c.createOscillator();o.connect(c.destination);o.frequency.value=880;o.start();setTimeout(()=>o.stop(),500)}catch(e){}
 }
 
+function applyThemeAndHeader(s){
+  const name=(s.name||'KASIR LAUNDRY').trim();
+  document.title=name;
+  $('#shopTitle').textContent=name.toUpperCase();
+  $('#shopSub').textContent=(s.tagline||'Dashboard Owner & Bluetooth POS').trim();
+  if(s.color){
+    document.documentElement.style.setProperty('--teal',s.color);
+    $('#fc').value=s.color;
+  }
+  if(s.logo){
+    logo=s.logo;
+    $('#shopBadge').innerHTML='<img src="'+s.logo+'" alt="Logo">';
+    $('#pv').src=s.logo;
+    $('#pv').style.display='block';
+  }else{
+    logo='';
+    const initials=name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'QL';
+    $('#shopBadge').textContent=initials;
+    $('#pv').removeAttribute('src');
+    $('#pv').style.display='none';
+  }
+}
+
+function renderQrBox(){
+  const u=location.origin+'/';
+  $('#qrBox').innerHTML='';
+  if(window.QRCode)new QRCode($('#qrBox'),{text:u,width:196,height:196});
+  $('#qrUrl').textContent=u;
+  const linkEl=$('#openCustomerLink');
+  if(linkEl)linkEl.href=u;
+}
+
+function copyQrLink(){
+  const u=location.origin+'/';
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(u).then(()=>alert('Link customer disalin: '+u)).catch(()=>prompt('Salin link customer:',u));
+  }else{
+    prompt('Salin link customer:',u);
+  }
+}
+
 async function loadShop(){
   const d=await fetch('/api/shop').then(r=>r.json());
   vapid=d.vapid||'';
   shopCache=d.shop||{};
   const s=shopCache;
-  const name=s.name||'KASIR LAUNDRY';
-  $('#shopTitle').textContent=name.toUpperCase();
-  $('#shopSub').textContent=s.tagline||'Sistem Kasir & Antrean Laundry';
-  if(s.logo){
-    $('#shopBadge').innerHTML='<img src="'+esc(s.logo)+'" alt="logo">';
-    $('#pv').src=s.logo;
-  }else{
-    $('#shopBadge').textContent=name.slice(0,2).toUpperCase()||'QL';
-  }
-  $('#fn').value=s.name||'';$('#ft').value=s.tagline||'';$('#fp').value=s.phone||'';
-  $('#fo').value=s.ongkir||'';$('#ff').value=s.free_min||'';$('#fi').value=s.info||'';
-  if(s.color)$('#fc').value=s.color;
-  const u=location.origin+'/';
-  $('#qrBox').innerHTML='';
-  if(window.QRCode)new QRCode($('#qrBox'),{text:u,width:190,height:190});
-  $('#qrUrl').textContent=u;
+  applyThemeAndHeader(s);
+  $('#fn').value=s.name||'';
+  $('#ft').value=s.tagline||'';
+  $('#fp').value=s.phone||'';
+  $('#fo').value=s.ongkir||'';
+  $('#ff').value=s.free_min||'';
+  $('#fi').value=s.info||'';
+  renderQrBox();
 }
 
 async function loadOrders(){
@@ -354,7 +399,7 @@ async function loadOrders(){
   updateSummary();
   populateOrderSelect();
   renderReceiptPreview();
-  renderCustomers();
+  if(!$('#secCustomer').hidden)renderCustomers();
 
   $('#ordersList').innerHTML=L.map(o=>{
     const nx=STATUS[STATUS.indexOf(o.status)+1];
@@ -365,10 +410,10 @@ async function loadOrders(){
       <div style="font-size:13px;color:#334155">${(o.items||[]).map(t=>t.qty+' '+t.unit+' '+esc(t.name)).join(', ')}</div>
       <div style="margin-top:6px"><b>${rp(o.total)}</b>${o.fee?' <small>(ongkir '+rp(o.fee)+')</small>':''}</div>
       <div class="row">
-        ${nx?`<button class="btn sm grn" onclick="setStatus('${o.code}','${nx}')">→ ${nx}</button>`:'<span class="tag">✅ Selesai</span>'}
-        <button class="btn sm blu" onclick="quickPrintOrder('${o.code}')">🖨️ Print</button>
-        <button class="btn sm pur" onclick="sendWaAi('${o.code}','${ph}')">✨ WA</button>
-        <button class="btn sm red" onclick="delOrder('${o.code}')">Hapus</button>
+        ${nx?`<button class="btn sm grn" type="button" onclick="setStatus('${o.code}','${nx}')">→ ${nx}</button>`:'<span class="tag">✅ Selesai</span>'}
+        <button class="btn sm blu" type="button" onclick="quickPrintOrder('${o.code}')">🖨️ Print</button>
+        <button class="btn sm pur" type="button" onclick="sendWaAi('${o.code}','${ph}')">✨ WA</button>
+        <button class="btn sm red" type="button" onclick="delOrder('${o.code}')">Hapus</button>
       </div>
     </div>`;
   }).join('')||'<div class="card">Belum ada pesanan masuk.</div>';
@@ -420,7 +465,7 @@ function renderExpenses(){
   const arr=getExpenses();
   $('#expList').innerHTML=arr.map(e=>`<div class="card row" style="margin-top:0">
     <div><b>${esc(e.name)}</b><br><small>${e.date}</small></div>
-    <div class="row" style="margin:0"><b>${rp(e.amount)}</b><button class="btn sm red" onclick="delExpense(${e.id})">✕</button></div>
+    <div class="row" style="margin:0"><b>${rp(e.amount)}</b><button class="btn sm red" type="button" onclick="delExpense(${e.id})">✕</button></div>
   </div>`).join('')||'<div class="card">Belum ada catatan pengeluaran.</div>';
 }
 
@@ -438,8 +483,8 @@ async function loadSvc(){
   $('#svcList').innerHTML=L.map(d=>`<div class="card row" style="margin-top:0">
     <div><b>${esc(d.name)}</b> ${d.active?'':'<span class="tag">Nonaktif</span>'}<br><small>${rp(d.price)}/${esc(d.unit)}</small></div>
     <div class="row" style="margin:0">
-      <button class="btn sm sec" onclick="api('/service/${d.id}','PATCH').then(loadSvc)">On/Off</button>
-      <button class="btn sm red" onclick="api('/service/${d.id}','DELETE').then(loadSvc)">Hapus</button>
+      <button class="btn sm sec" type="button" onclick="api('/service/${d.id}','PATCH').then(loadSvc)">On/Off</button>
+      <button class="btn sm red" type="button" onclick="api('/service/${d.id}','DELETE').then(loadSvc)">Hapus</button>
     </div>
   </div>`).join('')||'<div class="card">Belum ada layanan.</div>';
 }
@@ -451,6 +496,13 @@ async function addSvc(){
   loadSvc();
 }
 
+function clearLogo(){
+  logo='';
+  $('#fl').value='';
+  $('#pv').removeAttribute('src');
+  $('#pv').style.display='none';
+}
+
 $('#fl').onchange=e=>{
   const file=e.target.files[0];if(!file)return;
   const r=new FileReader();
@@ -458,9 +510,12 @@ $('#fl').onchange=e=>{
     const im=new Image();
     im.onload=()=>{
       const c=document.createElement('canvas'),k=200/Math.max(im.width,im.height,200);
-      c.width=im.width*k;c.height=im.height*k;
+      c.width=Math.max(1,Math.round(im.width*k));
+      c.height=Math.max(1,Math.round(im.height*k));
       c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-      logo=c.toDataURL('image/png');$('#pv').src=logo;
+      logo=c.toDataURL('image/png');
+      $('#pv').src=logo;
+      $('#pv').style.display='block';
     };
     im.src=r.result;
   };
@@ -468,13 +523,23 @@ $('#fl').onchange=e=>{
 };
 
 async function saveShop(){
-  const r=await api('/shop','POST',{
-    name:$('#fn').value,tagline:$('#ft').value,phone:$('#fp').value,
-    ongkir:$('#fo').value||0,free_min:$('#ff').value||0,info:$('#fi').value,
-    color:$('#fc').value,logo
-  });
-  alert(r.error?'Gagal menyimpan pengaturan':'Pengaturan tersimpan!');
-  loadShop();
+  const payload={
+    name:($('#fn').value||'Kasir Laundry').trim(),
+    tagline:($('#ft').value||'').trim(),
+    phone:($('#fp').value||'').trim(),
+    ongkir:Number($('#fo').value||0),
+    free_min:Number($('#ff').value||0),
+    info:($('#fi').value||'').trim(),
+    color:$('#fc').value||'#0d9488',
+    logo:logo||''
+  };
+  const r=await api('/shop','POST',payload);
+  if(r.error)return alert('Gagal menyimpan pengaturan: '+r.error);
+  shopCache={...shopCache,...payload};
+  applyThemeAndHeader(shopCache);
+  renderReceiptPreview();
+  alert('Pengaturan, nama kasir, warna & logo tersimpan ke Cloudflare!');
+  await loadShop();
 }
 
 async function loadUsers(){
@@ -482,7 +547,7 @@ async function loadUsers(){
   if(!Array.isArray(L))return;
   $('#usersList').innerHTML=L.map(u=>`<div class="card row">
     <div><b>${esc(u.name)}</b><br><small>${esc(u.username)} · ${u.role} · ${u.active?'Aktif':'Nonaktif'}</small></div>
-    ${u.role==='owner'?'':`<button class="btn sm ${u.active?'red':'grn'}" onclick="api('/users/${u.id}/toggle','POST',{}).then(loadUsers)">${u.active?'Nonaktifkan':'Aktifkan'}</button>`}
+    ${u.role==='owner'?'':`<button class="btn sm ${u.active?'red':'grn'}" type="button" onclick="api('/users/${u.id}/toggle','POST',{}).then(loadUsers)">${u.active?'Nonaktifkan':'Aktifkan'}</button>`}
   </div>`).join('');
 }
 async function addUser(){
@@ -528,7 +593,7 @@ function populateOrderSelect(){
 function formatReceiptText(order){
   const w=Number($('#paperWidth')?.value||32);
   const line='-'.repeat(w);
-  const shopName=(shopCache.name||'QR LAUNDRY').toUpperCase();
+  const shopName=(shopCache.name||'KASIR LAUNDRY').toUpperCase();
   const phone=shopCache.phone||'';
   const lines=[];
   lines.push(shopName.slice(0,w));
@@ -583,7 +648,7 @@ function copyReceiptText(){
 
 function encodeEscPos(text){
   const enc=new TextEncoder();
-  const initCmd=new Uint8Array([0x1B,0x40]); // ESC @
+  const initCmd=new Uint8Array([0x1B,0x40]);
   const body=enc.encode(text.replace(/
 /g,'
 '));
