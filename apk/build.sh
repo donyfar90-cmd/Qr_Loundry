@@ -56,6 +56,18 @@ PY
 package com.laundry.$1;
 
 import android.Manifest;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothSocket;
+import android.util.Base64;
+import android.view.ViewGroup;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import java.io.OutputStream;
+import java.util.UUID;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -112,6 +124,17 @@ public class MainActivity extends BridgeActivity {
         }
       }, "NativeBridge");
     } catch (Exception ignored) {}
+    try { getBridge().getWebView().addJavascriptInterface(new PrinterBridge(), "NativePrinter"); } catch (Exception ignored) {}
+    try {
+      ViewCompat.setOnApplyWindowInsetsListener(getBridge().getWebView(), (v, windowInsets) -> {
+        Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+        lp.setMargins(bars.left, bars.top, bars.right, bars.bottom);
+        v.setLayoutParams(lp);
+        return WindowInsetsCompat.CONSUMED;
+      });
+      ViewCompat.requestApplyInsets(getBridge().getWebView());
+    } catch (Exception ignored) {}
     createNotificationChannel();
     requestNotificationPermissionIfNeeded();
     if ("$1".equals("owner")) {
@@ -123,6 +146,78 @@ public class MainActivity extends BridgeActivity {
   public void onDestroy() {
     handler.removeCallbacks(pollRunnable);
     super.onDestroy();
+  }
+
+  // Jembatan printer thermal Bluetooth (Classic SPP) untuk halaman web
+  private class PrinterBridge {
+    private boolean hasBt() {
+      return Build.VERSION.SDK_INT < 31
+          || ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @android.webkit.JavascriptInterface
+    public boolean insetsHandled() { return true; }
+
+    @android.webkit.JavascriptInterface
+    public String listPrinters() {
+      JSONObject out = new JSONObject();
+      try {
+        if (!hasBt()) {
+          runOnUiThread(() -> ActivityCompat.requestPermissions(MainActivity.this, new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 202));
+          out.put("error", "perm");
+          return out.toString();
+        }
+        BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
+        if (ad == null) { out.put("error", "Perangkat ini tidak mendukung Bluetooth"); return out.toString(); }
+        if (!ad.isEnabled()) { out.put("error", "Bluetooth HP belum menyala. Nyalakan Bluetooth lalu coba lagi."); return out.toString(); }
+        JSONArray arr = new JSONArray();
+        for (BluetoothDevice d : ad.getBondedDevices()) {
+          JSONObject o = new JSONObject();
+          o.put("name", d.getName() == null ? d.getAddress() : d.getName());
+          o.put("address", d.getAddress());
+          arr.put(o);
+        }
+        out.put("devices", arr);
+      } catch (Exception e) {
+        try { out.put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) {}
+      }
+      return out.toString();
+    }
+
+    @android.webkit.JavascriptInterface
+    public String printBase64(String address, String b64) {
+      JSONObject out = new JSONObject();
+      BluetoothSocket sock = null;
+      try {
+        if (!hasBt()) { out.put("error", "perm"); return out.toString(); }
+        byte[] data = Base64.decode(b64, Base64.DEFAULT);
+        BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
+        ad.cancelDiscovery();
+        BluetoothDevice dev = ad.getRemoteDevice(address);
+        UUID spp = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
+        try {
+          sock = dev.createRfcommSocketToServiceRecord(spp);
+          sock.connect();
+        } catch (Exception first) {
+          try { if (sock != null) sock.close(); } catch (Exception ignored) {}
+          sock = (BluetoothSocket) dev.getClass().getMethod("createRfcommSocket", int.class).invoke(dev, 1);
+          sock.connect();
+        }
+        OutputStream os = sock.getOutputStream();
+        for (int i = 0; i < data.length; i += 256) {
+          os.write(data, i, Math.min(256, data.length - i));
+          os.flush();
+          Thread.sleep(30);
+        }
+        Thread.sleep(400);
+        out.put("ok", true);
+      } catch (Exception e) {
+        try { out.put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) {}
+      } finally {
+        try { if (sock != null) sock.close(); } catch (Exception ignored) {}
+      }
+      return out.toString();
+    }
   }
 
   private void requestNotificationPermissionIfNeeded() {
