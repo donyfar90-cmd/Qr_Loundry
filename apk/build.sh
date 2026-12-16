@@ -14,6 +14,13 @@ build() { # id, nama aplikasi, url, nama file
 {"appId":"com.laundry.$1","appName":"$2","webDir":"www","server":{"url":"$3","androidScheme":"https"}}
 JSON
   npx cap add android >/dev/null
+  for d in android/app/src/main/res/mipmap-*; do
+    if [ -d "$d" ]; then
+      cp "$ROOT/public/icon-512.png" "$d/ic_launcher.png"
+      cp "$ROOT/public/icon-512.png" "$d/ic_launcher_round.png"
+      cp "$ROOT/public/icon-512.png" "$d/ic_launcher_foreground.png"
+    fi
+  done
   npx cap sync android >/dev/null
   (cd android && ./gradlew assembleDebug -q)
   cp android/app/build/outputs/apk/debug/app-debug.apk "$ROOT/out/$4.apk"
