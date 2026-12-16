@@ -1,3 +1,4 @@
+import { toko } from './toko.js';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 const STATUS = ['Baru','Dijemput','Dicuci','Disetrika','Diantar','Selesai'];
 const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
@@ -118,6 +119,7 @@ export default {
         if (!env.DB) return J({ error: 'Database D1 belum terhubung (binding bernama DB)' }, 500);
         await ensureSchema(env);
       }
+      if (p.startsWith('/api/toko')) return await toko(req, env, p, m, { J, currentUser, limited, gemini });
       if (p === '/api/health') return J({ ok: true, time: Date.now() });
       if (p === '/api/shop') return J({ ...(await shopData(env)), vapid: validVapid(env.VAPID_PUBLIC) });
 

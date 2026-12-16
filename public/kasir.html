@@ -1,0 +1,44 @@
+<!DOCTYPE html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/toko.css"><title>Toko</title>
+<header><span id="lg"></span><b id="nm">Kasir</b><button data-tab="pos">Kasir</button><button data-tab="ord">Pesanan</button><button data-tab="prd">Produk</button><button data-tab="set">Tampilan</button></header>
+<main><section id="login" hidden><h3>Masuk</h3><input id="us" placeholder="Username"> <input id="pw" type="password" placeholder="Password"> <button id="in">Masuk</button></section>
+<section id="pos" hidden><div class="row"><input id="scan" placeholder="Scan barcode atau cari nama, lalu Enter"><button id="byr">Bayar</button></div><div id="cart"></div><div class="grid" id="list"></div></section>
+<section id="ord" hidden></section>
+<section id="prd" hidden><h3>Produk</h3><div class="row"><input id="name" placeholder="Nama"><select id="cat"></select><input id="price" type="number" placeholder="Harga jual"><input id="cost" type="number" placeholder="Modal"><input id="stock" type="number" placeholder="Stok"><input id="barcode" placeholder="Barcode"><input id="foto" type="file" accept="image/*"><button id="save">Simpan produk</button></div><div class="grid" id="pl"></div></section>
+<section id="set" hidden></section></main><div id="struk"></div>
+<script src="/common.js"></script><script>
+let D,cart={},edit={},tab='pos';
+async function load(){const d=await api('toko/admin');$('#login').hidden=!d.error;if(d.error){document.querySelectorAll('main section:not(#login)').forEach(s=>s.hidden=true);return}D=d;theme(D.cfg);show()}
+function show(){for(const s of['pos','ord','prd','set'])$('#'+s).hidden=s!==tab;
+$('#cat').innerHTML=D.cfg.cats.map(c=>`<option>${esc(c.n)}</option>`).join('');pos();
+const day=new Date().toDateString(),ok=D.orders.filter(o=>o.status!=='Batal'&&new Date(o.created).toDateString()===day);
+$('#ord').innerHTML=`<h3>Hari ini: omzet ${rp(ok.reduce((t,o)=>t+o.total,0))}, laba kotor ${rp(ok.reduce((t,o)=>t+o.items.reduce((a,i)=>a+(i.price-i.cost)*i.qty,0),0))}</h3>`+D.orders.map(o=>`<div class="row"><b>${o.code}</b> ${o.src} ${esc(o.name)} ${esc(o.phone)} ${esc(o.address)}: ${o.items.map(i=>i.qty+' '+esc(i.name)).join(', ')} (${rp(o.total)}, ${esc(o.pay)} ${esc(o.courier)}) <select data-code="${o.code}">${[o.status,'Diproses','Dikirim','Selesai','Batal'].map(s=>`<option>${s}</option>`).join('')}</select></div>`).join('');
+$('#pl').innerHTML=D.products.map(p=>card(p,`<button data-edit="${p.id}">Ubah</button><button data-del="${p.id}">Hapus</button>`)).join('');settings()}
+function pos(){const f=$('#scan').value.toLowerCase();let t=0;
+$('#cart').innerHTML=D.products.filter(p=>cart[p.id]).map(p=>{t+=p.price*cart[p.id];return`<div class="row">${esc(p.name)} x${cart[p.id]} <button data-min="${p.id}">Kurangi</button></div>`}).join('')+`<h3>Total ${rp(t)}</h3>`;
+$('#list').innerHTML=D.products.filter(p=>p.name.toLowerCase().includes(f)).map(p=>card(p,`<button data-add="${p.id}">Tambah</button>`)).join('')}
+const add=id=>{const p=D.products.find(p=>p.id==id);if(p&&(cart[id]||0)<p.stock)cart[id]=(cart[id]||0)+1;else alert('Stok habis');pos()};
+$('#scan').oninput=pos;$('#scan').onkeydown=e=>{if(e.key!=='Enter')return;const v=e.target.value.trim(),p=D.products.find(p=>p.barcode===v)||D.products.find(p=>p.name.toLowerCase().includes(v.toLowerCase()));e.target.value='';v&&p?add(p.id):pos()};
+$('#byr').onclick=async()=>{const items=Object.entries(cart).filter(e=>e[1]).map(([id,qty])=>({id,qty})),total=items.reduce((t,i)=>t+D.products.find(p=>p.id==i.id).price*i.qty,0),u=+prompt('Total '+rp(total)+'. Uang diterima:',total);if(!u||u<total)return alert('Uang kurang');
+const r=await api('toko/pos',{items});if(r.error)return alert(r.error);
+$('#struk').textContent=[D.cfg.name,r.code,new Date().toLocaleString('id-ID'),...items.map(i=>{const p=D.products.find(p=>p.id==i.id);return`${p.name}\n  ${i.qty} x ${rp(p.price)}`}),'Total   '+rp(r.total),'Tunai   '+rp(u),'Kembali '+rp(u-r.total)].join('\n');cart={};await load();if(confirm('Kembali '+rp(u-r.total)+'. Cetak struk?'))print()};
+// Gambar dikecilkan di HP sebelum diunggah
+async function up(file){const b=await createImageBitmap(file),k=Math.min(1,1000/b.width,1000/b.height),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);
+const r=await api('toko/upload',{data:c.toDataURL('image/webp',.75)});if(r.error)alert(r.error);return r.url}
+const send=async(u,b)=>{const r=await api(u,b);if(r.error)alert(r.error);await load();return!r.error};
+const F=['name','cat','price','cost','stock','barcode'];
+$('#save').onclick=async()=>{const b={...edit};F.forEach(k=>b[k]=$('#'+k).value);if($('#foto').files[0])b.img=await up($('#foto').files[0]);if(await send('toko/product',b)){edit={};F.forEach(k=>$('#'+k).value='');$('#foto').value=''}};
+const L={banners:'Banner utama',cats:'Kategori',pays:'Pembayaran',ships:'Pengiriman'};
+const pick=(k,i,u)=>`${img(u)}<input type="file" accept="image/*" data-up="${k}" data-i="${i}">`;
+function settings(){const c=D.cfg;$('#set').innerHTML=`<h3>Tampilan toko</h3><div class="row">Nama <input data-f="name" value="${esc(c.name)}"> Warna <input type="color" data-f="color" value="${esc(c.color)}"></div><div class="row">Logo ${pick('logo','',c.logo)}</div><div class="row">Banner samping ${pick('side','',c.side)}</div>`+Object.entries(L).map(([k,l])=>`<h3>${l}</h3>`+c[k].map((x,i)=>`<div class="row">${k==='banners'?'':`<input data-k="${k}" data-i="${i}" data-f="n" value="${esc(x.n)}" placeholder="Nama">`}${k==='pays'?`<input data-k="${k}" data-i="${i}" data-f="info" value="${esc(x.info)}" placeholder="No. rekening / petunjuk">`:''}${k==='ships'?`<input type="number" data-k="${k}" data-i="${i}" data-f="fee" value="${+x.fee||0}" placeholder="Ongkir">`:''}${pick(k,i,x.img)}<button data-rm="${k}" data-i="${i}">Hapus</button></div>`).join('')+`<button data-new="${k}">Tambah</button>`).join('')+'<p><button data-simpan="1">Simpan tampilan</button></p>'}
+document.onchange=async e=>{const t=e.target,{code,up:k,i,f}=t.dataset,c=D.cfg;
+if(code)return send('toko/status',{code,status:t.value});
+if(k){const u=await up(t.files[0]);if(u){i===''?c[k]=u:c[k][i].img=u;settings()}}else if(f)t.dataset.k?c[t.dataset.k][i][f]=t.value:c[f]=t.value};
+document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.tab){tab=d.tab;D&&show()}if(d.add)add(d.add);if(d.min){cart[d.min]--;pos()}
+if(d.edit){edit={...D.products.find(p=>p.id==d.edit)};F.forEach(k=>$('#'+k).value=edit[k]??'');scrollTo(0,0)}
+if(d.del&&confirm('Hapus produk ini?'))send('toko/product',{id:d.del,del:1});
+if(d.new){D.cfg[d.new].push({n:''});settings()}if(d.rm){D.cfg[d.rm].splice(d.i,1);settings()}
+if(d.simpan)send('toko/settings',D.cfg).then(ok=>ok&&alert('Tampilan tersimpan'))};
+$('#in').onclick=async()=>{const r=await api('auth/login',{username:$('#us').value,password:$('#pw').value});if(r.error)return alert(r.error);localStorage.tk=r.token;load()};
+load();
+</script></html>
