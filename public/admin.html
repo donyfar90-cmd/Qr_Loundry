@@ -55,6 +55,12 @@ pre.receipt{background:#0f172a;color:#f8fafc;padding:12px;border-radius:12px;fon
 .bnav button.on{color:var(--teal-dark);background:#f0fdfa}
 .bnav button span{font-size:18px;line-height:1}
 #alert{position:fixed;top:14px;left:12px;right:12px;max-width:600px;margin:auto;background:#16a34a;color:#fff;padding:13px 14px;border-radius:12px;display:none;z-index:50;font-weight:700;box-shadow:0 6px 20px #0003}
+#rcpOverlay{position:fixed;inset:0;background:#fff;z-index:100;display:flex;flex-direction:column}
+#rcpOverlay[hidden]{display:none}
+.rcp-bar{display:flex;gap:8px;align-items:center;padding:10px 12px;background:var(--teal-dark);position:sticky;top:0}
+.rcp-bar b{flex:1;color:#fff;font-size:15px}
+#rcpOverlay pre{margin:0;padding:16px;font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow:auto;flex:1}
+@media print{body>*:not(#rcpOverlay){display:none!important}#rcpOverlay{position:static!important}.rcp-bar{display:none!important}}
 </style>
 </head>
 <body>
@@ -161,6 +167,7 @@ pre.receipt{background:#0f172a;color:#f8fafc;padding:12px;border-radius:12px;fon
         <button class="btn sm sec" type="button" onclick="clearLogo()">Hapus Logo</button>
       </div>
       <button class="btn" type="button" onclick="saveShop()">Simpan Pengaturan</button>
+      <button class="btn sec" type="button" onclick="testAi()" style="margin-left:6px">🤖 Tes Gemini</button>
     </div>
   </section>
 
@@ -309,7 +316,6 @@ async function login(){
 async function boot(){
   try{window.NativeBridge&&NativeBridge.setToken(localStorage.token||'')}catch(e){}
   $('#login').hidden=true;$('#appRoot').hidden=false;applyRole();
-  if(me&&me.bypass&&!$('#bpBar')){const d=document.createElement('div');d.id='bpBar';d.style.cssText='background:#fef3c7;color:#92400e;font-size:12px;padding:6px 10px;text-align:center';d.textContent='⚠️ Mode tanpa login aktif (sementara). Matikan BYPASS_LOGIN sebelum dipakai umum.';$('#appRoot').prepend(d)}
   openSec('secOrders');
   await refreshAll();
   if(!timer)timer=setInterval(()=>loadOrders().catch(()=>{}),5000);
@@ -573,6 +579,10 @@ async function saveShop(){
   await loadShop();
 }
 
+async function testAi(){
+  const r=await api('/ai-test','POST',{});
+  alert(r.ok?('Asisten AI aktif ✅\nModel: '+r.model+'\nBalasan: '+r.reply):('AI gagal ❌\n'+(r.error||'tidak diketahui')));
+}
 async function loadUsers(){
   const L=await api('/users');
   if(!Array.isArray(L))return;
@@ -668,7 +678,7 @@ function renderReceiptPreview(){
 }
 
 function copyReceiptText(){
-  const txt=$('#receiptPreview')?.textContent||'';
+  const txt=($('#rcpOverlay')&&!$('#rcpOverlay').hidden?$('#rcpText').textContent:$('#receiptPreview')?.textContent)||'';
   if(navigator.clipboard&&navigator.clipboard.writeText){
     navigator.clipboard.writeText(txt).then(()=>alert('Teks struk disalin!')).catch(()=>prompt('Salin struk:',txt));
   }else{
@@ -741,14 +751,26 @@ async function sendRawToPrinter(text){
     }
     alert('Struk dikirim ke printer Bluetooth ✅');
   }else{
-    const w=window.open('','_blank','width=360,height=520');
-    if(w){
-      w.document.write('<pre style="font-family:monospace;font-size:13px;white-space:pre-wrap">'+esc(text)+'</pre><script>window.print();<\/script>');
-      w.document.close();
-    }
+    showReceipt(text);
   }
 }
 
+function showReceipt(text){
+  let o=$('#rcpOverlay');
+  if(!o){
+    o=document.createElement('div');o.id='rcpOverlay';
+    o.innerHTML='<div class="rcp-bar"><button class="btn sm sec" type="button" onclick="closeReceipt()">← Kembali</button><b>Struk</b><button class="btn sm" type="button" style="background:#fff;color:#0f766e" onclick="window.print()">🖨️ Cetak</button><button class="btn sm sec" type="button" onclick="copyReceiptText()">📋 Salin</button></div><pre id="rcpText"></pre>';
+    document.body.appendChild(o);
+  }
+  $('#rcpText').textContent=text;
+  o.hidden=false;
+  try{history.pushState({rcp:1},'')}catch(e){}
+}
+function closeReceipt(){
+  if(history.state&&history.state.rcp){history.back();return}
+  const o=$('#rcpOverlay');if(o)o.hidden=true;
+}
+window.addEventListener('popstate',()=>{const o=$('#rcpOverlay');if(o)o.hidden=true});
 function printTestReceipt(){
   sendRawToPrinter(formatReceiptText(null));
 }
