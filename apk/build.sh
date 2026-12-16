@@ -159,8 +159,7 @@ public class MainActivity extends BridgeActivity {
       conn.setConnectTimeout(6000);
       conn.setReadTimeout(6000);
       String tk = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString("token", "");
-      if (tk.isEmpty()) { conn.disconnect(); return; }
-      conn.setRequestProperty("Authorization", "Bearer " + tk);
+      if (!tk.isEmpty()) conn.setRequestProperty("Authorization", "Bearer " + tk);
       if (conn.getResponseCode() != 200) {
         conn.disconnect();
         return;
