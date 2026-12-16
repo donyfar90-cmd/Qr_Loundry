@@ -2,17 +2,17 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kasir Laundry Owner</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="theme-color" content="#0d9488">
 <style>
-:root{--teal:#0d9488;--teal-dark:#0f766e;--teal-soft:#ccfbf1;--bg:#f1f5f9;--card:#ffffff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0}
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--teal:#0d9488;--teal-dark:#0f766e;--teal-soft:#ccfbf1;--bg:#f1f5f9;--card:#ffffff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:84px}
-.hdr{background:linear-gradient(135deg,var(--teal),var(--teal-dark));color:#fff;padding:16px 16px 28px;border-bottom-left-radius:22px;border-bottom-right-radius:22px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:calc(84px + var(--sab,0px))}
+.hdr{background:linear-gradient(135deg,var(--teal),var(--teal-dark));color:#fff;padding:calc(16px + var(--sat,0px)) 16px 28px;border-bottom-left-radius:22px;border-bottom-right-radius:22px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .hdr-left h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.2px}
 .hdr-left small{display:block;opacity:.92;font-size:12px;margin-top:2px}
 .hdr-badge{width:46px;height:46px;border-radius:12px;background:#fff;color:var(--teal-dark);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;overflow:hidden;box-shadow:0 2px 8px #0002;flex-shrink:0}
@@ -50,17 +50,19 @@ input,textarea,select{width:100%;padding:10px;border:1px solid #cbd5e1;border-ra
 .printer-box{background:#f8fafc;border:1px dashed #94a3b8;border-radius:12px;padding:12px;margin-top:8px}
 .printer-status{font-size:12px;font-weight:600;color:var(--teal-dark);margin-bottom:8px}
 pre.receipt{background:#0f172a;color:#f8fafc;padding:12px;border-radius:12px;font-size:12px;line-height:1.45;overflow-x:auto;white-space:pre-wrap;margin:8px 0 0}
-.bnav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;z-index:20;box-shadow:0 -2px 10px #0f172a0a}
+.bnav{padding-bottom:var(--sab,0px);position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;z-index:20;box-shadow:0 -2px 10px #0f172a0a}
 .bnav button{background:none;border:0;padding:10px 8px;font:inherit;font-size:12px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
 .bnav button.on{color:var(--teal-dark);background:#f0fdfa}
 .bnav button span{font-size:18px;line-height:1}
-#alert{position:fixed;top:14px;left:12px;right:12px;max-width:600px;margin:auto;background:#16a34a;color:#fff;padding:13px 14px;border-radius:12px;display:none;z-index:50;font-weight:700;box-shadow:0 6px 20px #0003}
+#alert{position:fixed;top:calc(14px + var(--sat,0px));left:12px;right:12px;max-width:600px;margin:auto;background:#16a34a;color:#fff;padding:13px 14px;border-radius:12px;display:none;z-index:50;font-weight:700;box-shadow:0 6px 20px #0003}
+.ovl{position:fixed;inset:0;background:#fff;z-index:100;display:flex;flex-direction:column}
+.ovl[hidden]{display:none}
 #rcpOverlay{position:fixed;inset:0;background:#fff;z-index:100;display:flex;flex-direction:column}
 #rcpOverlay[hidden]{display:none}
-.rcp-bar{display:flex;gap:8px;align-items:center;padding:10px 12px;background:var(--teal-dark);position:sticky;top:0}
+.rcp-bar{display:flex;gap:8px;align-items:center;padding:calc(10px + var(--sat,0px)) 12px 10px;background:var(--teal-dark);position:sticky;top:0}
 .rcp-bar b{flex:1;color:#fff;font-size:15px}
 #rcpOverlay pre{margin:0;padding:16px;font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow:auto;flex:1}
-@media print{body>*:not(#rcpOverlay){display:none!important}#rcpOverlay{position:static!important}.rcp-bar{display:none!important}}
+@media print{#btPicker{display:none!important}body>*:not(#rcpOverlay){display:none!important}#rcpOverlay{position:static!important}.rcp-bar{display:none!important}}
 </style>
 </head>
 <body>
@@ -258,6 +260,11 @@ const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const STATUS=['Baru','Dijemput','Dicuci','Disetrika','Diantar','Selesai'];
 
 let logo='', known=null, vapid='', ordersCache=[], shopCache={}, btDevice=null, btChar=null, activeSec='secOrders';
+(function(){
+  const wv=/\bwv\b/.test(navigator.userAgent)||(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+  let handled=false;try{handled=!!(window.NativePrinter&&NativePrinter.insetsHandled())}catch(e){}
+  if(wv&&!handled){document.documentElement.style.setProperty('--sat','32px');document.documentElement.style.setProperty('--sab','44px')}
+})();
 let me=null, timer=null, expensesCache=[];
 
 const api=async(u,m='GET',b)=>{
@@ -698,10 +705,49 @@ function encodeEscPos(text){
   return out;
 }
 
+function setPrinterStatus(t){
+  const el=$('#btStatus');if(el)el.textContent='Status: '+(localStorage.printer_name?localStorage.printer_name+' · ':'')+t;
+}
+async function connectNative(){
+  let r;
+  try{r=JSON.parse(NativePrinter.listPrinters())}catch(e){return alert('Gagal membaca Bluetooth: '+(e.message||e))}
+  if(r.error==='perm')return alert('Izinkan akses Bluetooth / Perangkat di sekitar pada pop-up yang muncul, lalu tekan Hubungkan Bluetooth lagi.');
+  if(r.error)return alert(r.error);
+  if(!r.devices||!r.devices.length)return alert('Belum ada printer yang dipasangkan.\n\n1. Nyalakan printer thermal\n2. Buka Pengaturan HP > Bluetooth, pasangkan printer (PIN biasanya 0000 atau 1234)\n3. Kembali ke aplikasi, tekan Hubungkan Bluetooth lagi.');
+  showPrinterPicker(r.devices);
+}
+function showPrinterPicker(list){
+  let o=$('#btPicker');
+  if(!o){o=document.createElement('div');o.id='btPicker';o.className='ovl';document.body.appendChild(o)}
+  o.innerHTML='<div class="rcp-bar"><button class="btn sm sec" type="button" onclick="closePicker()">← Kembali</button><b>Pilih Printer</b></div><div style="padding:12px;overflow:auto">'+
+    list.map(d=>'<button class="btn" type="button" style="width:100%;justify-content:flex-start;margin-bottom:8px" data-a="'+esc(d.address)+'" data-n="'+esc(d.name)+'">🖨️ '+esc(d.name)+'<small style="opacity:.8;margin-left:auto">'+esc(d.address)+'</small></button>').join('')+'</div>';
+  o.querySelectorAll('button[data-a]').forEach(b=>b.onclick=()=>{
+    localStorage.printer_addr=b.dataset.a;localStorage.printer_name=b.dataset.n;o.hidden=true;
+    setPrinterStatus('Terpilih ✅');alert('Printer dipilih: '+b.dataset.n+'. Silakan tekan Cetak Uji Struk.');
+  });
+  o.hidden=false;
+}
+function closePicker(){const o=$('#btPicker');if(o)o.hidden=true}
+async function printNative(text){
+  const addr=localStorage.printer_addr;
+  if(!addr){alert('Pilih printer dulu dengan menekan Hubungkan Bluetooth.');return connectNative()}
+  setPrinterStatus('Mencetak...');
+  await new Promise(r=>setTimeout(r,60));
+  let r;
+  try{
+    const bytes=encodeEscPos(text);let bin='';for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
+    r=JSON.parse(NativePrinter.printBase64(addr,btoa(bin)));
+  }catch(e){r={error:String(e.message||e)}}
+  if(r.ok){setPrinterStatus('Struk terkirim ✅');return}
+  if(r.error==='perm'){setPrinterStatus('Izin Bluetooth dibutuhkan');return alert('Izinkan akses Bluetooth, lalu coba cetak lagi.')}
+  setPrinterStatus('Gagal mencetak');
+  if(confirm('Gagal mencetak: '+r.error+'\n\nPastikan printer menyala, dekat HP, dan sudah dipasangkan di Pengaturan Bluetooth HP.\n\nTampilkan struk untuk disalin/dicetak biasa?'))showReceipt(text);
+}
 async function connectBluetooth(){
+  if(window.NativePrinter)return connectNative();
   try{
     if(!navigator.bluetooth){
-      return alert('Web Bluetooth tidak tersedia di browser ini. Gunakan Chrome/Edge Android atau fitur Salin Struk untuk aplikasi thermal Bluetooth.');
+      return alert(/\bwv\b/.test(navigator.userAgent)?'Aplikasi APK ini belum versi terbaru. Install APK terbaru dari GitHub Releases agar printer Bluetooth bisa dicari. Sementara gunakan Salin Struk.':'Web Bluetooth tidak tersedia di browser ini. Gunakan Chrome Android (printer jenis BLE) atau APK terbaru, atau fitur Salin Struk.');
     }
     $('#btStatus').textContent='Status: Mencari perangkat Bluetooth...';
     const device=await navigator.bluetooth.requestDevice({
@@ -738,6 +784,7 @@ async function connectBluetooth(){
 }
 
 async function sendRawToPrinter(text){
+  if(window.NativePrinter)return printNative(text);
   if(btChar){
     const data=encodeEscPos(text);
     const chunkSize=180;
@@ -767,8 +814,8 @@ function showReceipt(text){
   try{history.pushState({rcp:1},'')}catch(e){}
 }
 function closeReceipt(){
-  if(history.state&&history.state.rcp){history.back();return}
   const o=$('#rcpOverlay');if(o)o.hidden=true;
+  if(history.state&&history.state.rcp){try{history.back()}catch(e){}}
 }
 window.addEventListener('popstate',()=>{const o=$('#rcpOverlay');if(o)o.hidden=true});
 function printTestReceipt(){
@@ -791,6 +838,7 @@ async function refreshAll(){
   await loadExpenses();
 }
 
+if(localStorage.printer_name)setPrinterStatus('tersimpan');
 (async()=>{
   try{
     const r=await fetch('/api/auth/me',{headers:{authorization:'Bearer '+(localStorage.token||'')}});
