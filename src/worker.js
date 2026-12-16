@@ -2,6 +2,9 @@ import { buildPushPayload } from '@block65/webcrypto-web-push';
 const STATUS = ['Baru','Dijemput','Dicuci','Disetrika','Diantar','Selesai'];
 const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
 const rp = n => 'Rp' + Number(n).toLocaleString('id-ID');
+const DEFAULT_VAPID_PUBLIC = 'BGPUK800Cqo4WPwLKv_FNkg01g9wWdaLYHLLfGTlIY029BQkpQO6rbEJqj0RZabx-Geid7MIOo6fjrjckTxNxBE';
+const DEFAULT_VAPID_PRIVATE = 'PH7TwIPRley5XHSMnDrl_syA6IXdKOTxXvowJDA4hMY';
+const DEFAULT_VAPID_EMAIL = 'mailto:admin@qr-loundry.workers.dev';
 
 async function shopData(env) {
   const s = Object.fromEntries((await env.DB.prepare('select k,v from settings').all()).results.map(r => [r.k, r.v]));
@@ -18,11 +21,14 @@ async function gemini(env, sys, text) {
 }
 async function push(env, title, body) {
   const subs = (await env.DB.prepare('select * from push_subs').all()).results;
+  const vapidPublic = env.VAPID_PUBLIC && !env.VAPID_PUBLIC.startsWith('ISI_') ? env.VAPID_PUBLIC : DEFAULT_VAPID_PUBLIC;
+  const vapidPrivate = env.VAPID_PRIVATE || DEFAULT_VAPID_PRIVATE;
+  const vapidEmail = env.VAPID_EMAIL && env.VAPID_EMAIL !== 'mailto:email@anda.com' ? env.VAPID_EMAIL : DEFAULT_VAPID_EMAIL;
   await Promise.all(subs.map(async s => {
     try {
       const sub = JSON.parse(s.sub);
       const pl = await buildPushPayload({ data: JSON.stringify({ title, body }), options: { ttl: 3600 } }, sub,
-        { subject: env.VAPID_EMAIL, publicKey: env.VAPID_PUBLIC, privateKey: env.VAPID_PRIVATE });
+        { subject: vapidEmail, publicKey: vapidPublic, privateKey: vapidPrivate });
       const r = await fetch(sub.endpoint, pl);
       if (r.status === 404 || r.status === 410) await env.DB.prepare('delete from push_subs where id=?').bind(s.id).run();
     } catch (e) {}
@@ -72,7 +78,10 @@ export default {
     const p = new URL(req.url).pathname, m = req.method;
     try {
       if (p === '/api/health') return J({ ok: true, time: Date.now() });
-      if (p === '/api/shop') return J({ ...(await shopData(env)), vapid: env.VAPID_PUBLIC });
+      if (p === '/api/shop') {
+        const vapid = env.VAPID_PUBLIC && !env.VAPID_PUBLIC.startsWith('ISI_') ? env.VAPID_PUBLIC : DEFAULT_VAPID_PUBLIC;
+        return J({ ...(await shopData(env)), vapid });
+      }
 
       if (p === '/api/auth/login' && m === 'POST') {
         await ensureOwner(env);
