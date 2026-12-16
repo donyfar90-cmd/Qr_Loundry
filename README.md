@@ -6,6 +6,8 @@
 3. Pastikan Settings → Bindings ada **D1 bernama `DB`** yang menunjuk ke database `qr-loundry`.
 4. Buka `/admin.html` → login `owner` + `ADMIN_PASSWORD`. **Tabel database dibuat otomatis**, tidak perlu menjalankan SQL manual.
 
+**Mode tanpa login (sementara):** `wrangler.toml` berisi `BYPASS_LOGIN = "true"`, jadi `/admin.html` langsung terbuka tanpa password. Untuk mengamankan kembali, ubah menjadi `"false"` (atau hapus baris itu) lalu commit.
+
 Catatan: pengeluaran kini tersimpan di database (sinkron antar HP). Variabel `VAPID_*` di dashboard dipertahankan (`keep_vars`). Notifikasi push hanya aktif bila `VAPID_PUBLIC`, `VAPID_PRIVATE`, dan `VAPID_EMAIL` terisi.
 
 Satu Cloudflare Worker melayani web pelanggan (`public/index.html`), aplikasi owner PWA (`public/admin.html`), API (`src/worker.js`), database D1, Web Push, dan AI Gemini.
