@@ -1,5 +1,13 @@
 # Laundry QR — GitHub + Cloudflare + Gemini
 
+## Memasang versi ini ke Cloudflare `qr-loundry` yang sudah ada
+1. GitHub → repo `Qr_Loundry` → hapus isi lama (atau timpa), lalu **Add file → Upload files** dengan isi folder ini. Cloudflare yang terhubung ke GitHub akan deploy otomatis.
+2. Cloudflare → Workers & Pages → `qr-loundry` → Settings → **Variables and secrets** → tambah secret `ADMIN_PASSWORD` (password owner, min. 8 karakter) dan `GEMINI_API_KEY` (kunci Gemini). Hapus secret salah nama `GEMINI_MODEL` jika berisi kunci. Klik **Deploy**.
+3. Pastikan Settings → Bindings ada **D1 bernama `DB`** yang menunjuk ke database `qr-loundry`.
+4. Buka `/admin.html` → login `owner` + `ADMIN_PASSWORD`. **Tabel database dibuat otomatis**, tidak perlu menjalankan SQL manual.
+
+Catatan: pengeluaran kini tersimpan di database (sinkron antar HP). Variabel `VAPID_*` di dashboard dipertahankan (`keep_vars`). Notifikasi push hanya aktif bila `VAPID_PUBLIC`, `VAPID_PRIVATE`, dan `VAPID_EMAIL` terisi.
+
 Satu Cloudflare Worker melayani web pelanggan (`public/index.html`), aplikasi owner PWA (`public/admin.html`), API (`src/worker.js`), database D1, Web Push, dan AI Gemini.
 Kode di GitHub → GitHub Actions → otomatis migrasi D1 + deploy ke Cloudflare.
 
