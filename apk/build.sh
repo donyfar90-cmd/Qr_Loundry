@@ -104,6 +104,14 @@ public class MainActivity extends BridgeActivity {
   @Override
   public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
+    try {
+      getBridge().getWebView().addJavascriptInterface(new Object() {
+        @android.webkit.JavascriptInterface
+        public void setToken(String t) {
+          getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putString("token", t == null ? "" : t).apply();
+        }
+      }, "NativeBridge");
+    } catch (Exception ignored) {}
     createNotificationChannel();
     requestNotificationPermissionIfNeeded();
     if ("$1".equals("owner")) {
@@ -150,6 +158,9 @@ public class MainActivity extends BridgeActivity {
       conn.setRequestMethod("GET");
       conn.setConnectTimeout(6000);
       conn.setReadTimeout(6000);
+      String tk = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString("token", "");
+      if (tk.isEmpty()) { conn.disconnect(); return; }
+      conn.setRequestProperty("Authorization", "Bearer " + tk);
       if (conn.getResponseCode() != 200) {
         conn.disconnect();
         return;
