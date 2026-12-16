@@ -19,5 +19,5 @@ migrations_dir = "migrations"
 
 [vars]
 GEMINI_MODEL = "gemini-2.5-flash"
-VAPID_PUBLIC = "ISI_VAPID_PUBLIC_KEY"
-VAPID_EMAIL = "mailto:email@anda.com"
+VAPID_PUBLIC = "BGPUK800Cqo4WPwLKv_FNkg01g9wWdaLYHLLfGTlIY029BQkpQO6rbEJqj0RZabx-Geid7MIOo6fjrjckTxNxBE"
+VAPID_EMAIL = "mailto:admin@qr-loundry.workers.dev"
