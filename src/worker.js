@@ -30,13 +30,31 @@ async function shopData(env) {
   const services = (await env.DB.prepare('select * from services where active=1 order by name').all()).results;
   return { shop: s, services };
 }
+async function geminiRaw(env, sys, text) {
+  const key = geminiKey(env);
+  if (!key) return { error: 'GEMINI_API_KEY belum diisi di Cloudflare (Settings > Variables and secrets), lalu Deploy.' };
+  // gemini-2.5-flash sudah usang di Google; urutan di bawah memakai model yang masih aktif
+  const models = [...new Set([/^gemini-[\w.\-]+$/.test(env.GEMINI_MODEL || '') ? env.GEMINI_MODEL : '', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash-lite'].filter(Boolean))];
+  let error = '';
+  for (const model of models) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text }] }] })
+      });
+      const d = await r.json().catch(() => ({}));
+      const t = (d.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('').trim();
+      if (r.ok && t) return { text: t, model };
+      error = `${model}: ${d.error?.message || 'HTTP ' + r.status}`;
+      console.error('gemini', error);
+      if (r.status === 401 || r.status === 403 || (r.status === 400 && /api key/i.test(error))) break;
+    } catch (e) { error = String(e.message || e); }
+  }
+  return { error };
+}
 async function gemini(env, sys, text) {
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel(env)}:generateContent`, {
-    method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': geminiKey(env) },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text }] }] })
-  });
-  const d = await r.json();
-  return d.candidates?.[0]?.content?.parts?.[0]?.text || 'Maaf, asisten sedang sibuk. Silakan hubungi kami langsung.';
+  const r = await geminiRaw(env, sys, text);
+  return r.text || 'Maaf, asisten sedang sibuk. Silakan hubungi kami langsung.';
 }
 async function push(env, title, body) {
   if (!validVapid(env.VAPID_PUBLIC) || !env.VAPID_PRIVATE) return;
@@ -169,7 +187,7 @@ Urutan proses: ${STATUS.join(' → ')}.${ctxo}`;
           if (user.role !== 'owner') return J({error:'forbidden'},403);
           const b=await req.json(), username=String(b.username||'').trim().toLowerCase(), password=String(b.password||''), role=String(b.role||'cashier'), name=String(b.name||'').trim();
           if(!/^[a-z0-9._-]{3,30}$/.test(username)||password.length<8||password.length>200||!name||name.length>80||!['admin','cashier'].includes(role)) return J({error:'Data tidak valid. Username 3-30 karakter, password minimal 8 karakter.'},400);
-          try { await D.prepare('insert into users(username,password_hash,role,name,active,created) values(?,?,?,?,1,?)').bind(username,await passwordHash(password),role,name,Date.now()).run(); return J({ok:true}); } catch(e) { return J({error:'Username sudah digunakan'},409); }
+          try { await D.prepare('insert into users(username,password_hash,role,name,active,created) values(?,?,?,?,1,?)').bind(username,await passwordHash(password),role,name,Date.now()).run(); return J({ok:true}); } catch(e) { const msg=String(e&&e.message||e); console.error(msg); return /UNIQUE|constraint/i.test(msg)&&/UNIQUE/i.test(msg)?J({error:'Username sudah digunakan'},409):J({error:'Gagal membuat akun: '+msg.slice(0,160)},500); }
         }
         let ur=p.match(/^\/api\/admin\/users\/(\d+)\/toggle$/);
         if(ur && m==='POST') { if(user.role!=='owner') return J({error:'forbidden'},403); await D.prepare("update users set active=1-active where id=? and role<>'owner'").bind(ur[1]).run(); await D.prepare('delete from sessions where user_id=?').bind(ur[1]).run(); return J({ok:true}); }
@@ -177,6 +195,11 @@ Urutan proses: ${STATUS.join(' → ')}.${ctxo}`;
         if (p === '/api/admin/orders') return J((await D.prepare('select * from orders order by created desc limit 100').all()).results.map(shape));
         if (p === '/api/admin/services') return J((await D.prepare('select * from services order by name').all()).results);
         if (p === '/api/admin/push' && m === 'POST') { await D.prepare('insert or ignore into push_subs(sub) values(?)').bind(JSON.stringify(await req.json())).run(); return J({ ok: 1 }); }
+        if (p === '/api/admin/ai-test' && m === 'POST') {
+          if (user.role === 'cashier') return J({ error: 'forbidden' }, 403);
+          const r = await geminiRaw(env, 'Jawab satu kalimat pendek dalam Bahasa Indonesia.', 'Katakan halo.');
+          return J(r.text ? { ok: true, model: r.model, reply: r.text } : { ok: false, error: r.error });
+        }
         if (p === '/api/admin/expenses') {
           if (user.role === 'cashier') return J({ error: 'forbidden' }, 403);
           if (m === 'GET') return J((await D.prepare('select id,name,amount,d from expenses order by created desc limit 300').all()).results);
